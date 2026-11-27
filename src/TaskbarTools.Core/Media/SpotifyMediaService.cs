@@ -45,6 +45,24 @@ public sealed class SpotifyMediaService : IDisposable
 
     public Task PreviousAsync() => RunCommandAsync(s => s.TrySkipPreviousAsync().AsTask(), "Zurück");
 
+    public Task ToggleShuffleAsync()
+    {
+        var target = !(State.IsShuffleActive ?? false);
+        return RunCommandAsync(s => s.TryChangeShuffleActiveAsync(target).AsTask(), "Zufallswiedergabe");
+    }
+
+    /// <summary>Aus → Liste → Titel → Aus (wie in Spotify).</summary>
+    public Task CycleRepeatAsync()
+    {
+        var next = State.RepeatMode switch
+        {
+            MediaRepeatMode.None => MediaRepeatMode.List,
+            MediaRepeatMode.List => MediaRepeatMode.Track,
+            _ => MediaRepeatMode.None,
+        };
+        return RunCommandAsync(s => s.TryChangeAutoRepeatModeAsync((Windows.Media.MediaPlaybackAutoRepeatMode)next).AsTask(), "Wiederholen");
+    }
+
     /// <summary>Startet Spotify bzw. holt es nach vorne (über das spotify:-Protokoll).</summary>
     public static void LaunchSpotify()
     {
@@ -194,6 +212,10 @@ public sealed class SpotifyMediaService : IDisposable
             CanPlayPause = controls.IsPlayPauseToggleEnabled || controls.IsPlayEnabled || controls.IsPauseEnabled,
             CanGoNext = controls.IsNextEnabled,
             CanGoPrevious = controls.IsPreviousEnabled,
+            CanShuffle = controls.IsShuffleEnabled,
+            IsShuffleActive = playback.IsShuffleActive,
+            CanRepeat = controls.IsRepeatEnabled,
+            RepeatMode = (MediaRepeatMode)(int)(playback.AutoRepeatMode ?? Windows.Media.MediaPlaybackAutoRepeatMode.None),
             Thumbnail = _cachedThumbnail,
             ThumbnailKey = _cachedThumbnail is null ? string.Empty : thumbnailKey,
             Position = timeline.Position,

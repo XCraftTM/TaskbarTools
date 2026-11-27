@@ -71,6 +71,18 @@ public sealed class TrayIcon : IDisposable
         }
     }
 
+    /// <summary>Zeigt eine Windows-Benachrichtigung (Sprechblase/Toast) am Tray-Icon.</summary>
+    public void ShowNotification(string title, string text)
+    {
+        const int NIF_INFO = 0x10;
+        const uint NIIF_INFO = 0x1;
+        var data = CreateData(NIF_INFO);
+        data.szInfoTitle = title.Length > 63 ? title[..63] : title;
+        data.szInfo = text.Length > 255 ? text[..255] : text;
+        data.dwInfoFlags = NIIF_INFO;
+        if (!Shell_NotifyIcon(NIM_MODIFY, ref data)) Log.Warn("Benachrichtigung konnte nicht angezeigt werden.");
+    }
+
     private void AddIcon()
     {
         var data = CreateData(NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP);

@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using TaskbarTools.App.Tray;
 using TaskbarTools.Core.Bluetooth;
+using TaskbarTools.Core.Diagnostics;
 using TaskbarTools.Core.Settings;
 
 namespace TaskbarTools.App.Widgets.Headset;
@@ -34,21 +36,51 @@ public sealed class HeadsetWidget : ITaskbarWidget
 
     public FrameworkElement CreateCompactView() => new HeadsetCompactView(_service);
 
-    /// <summary>Einträge fürs Tray-Menü: Geräteauswahl.</summary>
-    public IReadOnlyList<TrayMenuItem> GetTrayMenuItems()
+    public FrameworkElement? CreateDetailView() => new HeadsetDetailView(_service);
+
+    public IReadOnlyList<WidgetAction> GetActions()
     {
-        var items = new List<TrayMenuItem>
+        var actions = new List<WidgetAction>
         {
-            new("Kopfhörer: automatisch", () => SelectDevice(null), IsChecked: _service.PreferredAddress is null),
+            WidgetAction.Create("Bluetooth-Einstellungen", "", () => OpenSettings("ms-settings:bluetooth")),
+            WidgetAction.Create("Sound-Einstellungen", "", () => OpenSettings("ms-settings:sound")),
+            new("Jetzt aktualisieren", "", () => Task.Run(_service.Refresh)),
+            WidgetAction.Separator,
         };
 
-        foreach (var device in BluetoothBatteryService.FindBatteryDevices())
+        foreach (var choice in GetDeviceChoices())
         {
-            var label = device.IsLowEnergy ? $"Kopfhörer: {device.Name} (BLE)" : $"Kopfhörer: {device.Name}";
-            items.Add(new(label, () => SelectDevice(device.Address), IsChecked: _service.PreferredAddress == device.Address));
+            actions.Add(WidgetAction.Create(choice.Label, choice.Address is null ? "" : string.Empty, () => SelectDevice(choice.Address), isChecked: choice.IsSelected));
         }
 
-        return items;
+        return actions;
+    }
+
+    /// <summary>Einträge fürs Tray-Menü: Geräteauswahl.</summary>
+    public IReadOnlyList<TrayMenuItem> GetTrayMenuItems() =>
+        GetDeviceChoices().Select(c => new TrayMenuItem($"Kopfhörer: {c.Label}", () => SelectDevice(c.Address), IsChecked: c.IsSelected)).ToList();
+
+    public static void OpenSettings(string uri)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Einstellungen konnten nicht geöffnet werden: {uri}", ex);
+        }
+    }
+
+    private List<DeviceChoice> GetDeviceChoices()
+    {
+        var choices = new List<DeviceChoice> { new("Automatisch", null, _service.PreferredAddress is null) };
+        foreach (var device in BluetoothBatteryService.FindBatteryDevices())
+        {
+            var label = device.IsLowEnergy ? $"{device.Name} (BLE)" : device.Name;
+            choices.Add(new(label, device.Address, _service.PreferredAddress == device.Address));
+        }
+        return choices;
     }
 
     private void SelectDevice(string? address)
@@ -70,4 +102,6 @@ public sealed class HeadsetWidget : ITaskbarWidget
         _service.StateChanged -= OnStateChanged;
         _service.Dispose();
     }
+
+    private sealed record DeviceChoice(string Label, string? Address, bool IsSelected);
 }

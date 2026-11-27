@@ -7,9 +7,8 @@ namespace TaskbarTools.App.Widgets;
 /// damit es unabhängig ein- und ausgeblendet werden kann.
 /// </summary>
 /// <remarks>
-/// Nach einem Explorer-Neustart oder DPI-Wechsel wird das Fenster neu erzeugt, daher liefert
-/// <see cref="CreateCompactView"/> jedes Mal eine <b>neue</b> Ansicht. Daten und Dienste bleiben im Widget.
-/// Detail-Popup (Linksklick) und Aktionsmenü (Rechtsklick) folgen in Phase 3b.
+/// Nach einem Explorer-Neustart oder DPI-Wechsel wird das Fenster neu erzeugt, daher liefern die
+/// Create…-Methoden jedes Mal eine <b>neue</b> Ansicht. Daten und Dienste bleiben im Widget.
 /// </remarks>
 public interface ITaskbarWidget : IDisposable
 {
@@ -33,6 +32,15 @@ public interface ITaskbarWidget : IDisposable
 
     /// <summary>Erzeugt die kompakte Ansicht für die Taskbar.</summary>
     FrameworkElement CreateCompactView();
+
+    /// <summary>
+    /// Erzeugt die Detailansicht für das Linksklick-Popup, oder null, wenn es keine gibt.
+    /// Die Ansicht muss eine feste <see cref="FrameworkElement.Width"/> und <see cref="FrameworkElement.Height"/> haben.
+    /// </summary>
+    FrameworkElement? CreateDetailView();
+
+    /// <summary>Einträge für das Rechtsklick-Menü (wird bei jedem Öffnen neu abgefragt).</summary>
+    IReadOnlyList<WidgetAction> GetActions();
 }
 
 /// <summary>Optional für Ansichten, die bei vertikaler Taskbar ein anderes Layout brauchen.</summary>

@@ -37,9 +37,7 @@
                 Height="32"
                 VerticalAlignment="Center"
                 Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                CornerRadius="4"
-                ToolTipService.ToolTip="Spotify öffnen"
-                PointerReleased="OnCoverPointerReleased">
+                CornerRadius="4">
                 <Grid>
                     <FontIcon
                         x:Name="CoverFallbackIcon"

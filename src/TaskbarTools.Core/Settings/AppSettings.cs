@@ -9,6 +9,18 @@ public sealed class AppSettings
 {
     /// <summary>Bluetooth-Adresse (12 Hex-Zeichen, z. B. "AABBCCDDEEFF") des überwachten Kopfhörers. Null = automatisch.</summary>
     public string? HeadsetAddress { get; set; }
+
+    /// <summary>Pfad zu adb.exe. Null = automatisch suchen (PATH, winget, Android SDK).</summary>
+    public string? AdbPath { get; set; }
+
+    /// <summary>Beim Anstecken der Quest per USB automatisch Wireless ADB aktivieren und verbinden.</summary>
+    public bool AutoWirelessAdb { get; set; } = true;
+
+    /// <summary>Seriennummer (ro.serialno) der zuletzt gesehenen Quest.</summary>
+    public string? QuestSerial { get; set; }
+
+    /// <summary>Zuletzt bekannte WLAN-IP der Quest, für das automatische Wiederverbinden.</summary>
+    public string? QuestLastIp { get; set; }
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true)]

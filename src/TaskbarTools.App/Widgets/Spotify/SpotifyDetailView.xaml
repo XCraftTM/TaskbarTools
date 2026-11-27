@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="TaskbarTools.App.Widgets.Spotify.SpotifyDetailView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="360"
+    Height="228"
+    Loaded="OnLoaded"
+    Unloaded="OnUnloaded">
+
+    <UserControl.Resources>
+        <Style x:Key="ControlButton" TargetType="Button">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Padding="16">
+        <!--  Spotify läuft  -->
+        <Grid x:Name="PlayingPanel" RowSpacing="12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border
+                    Width="96"
+                    Height="96"
+                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                    CornerRadius="6">
+                    <Grid>
+                        <FontIcon
+                            x:Name="CoverFallbackIcon"
+                            FontSize="32"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Glyph="&#xE8D6;" />
+                        <Image x:Name="CoverImage" Stretch="UniformToFill" />
+                    </Grid>
+                </Border>
+
+                <StackPanel
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Spacing="2">
+                    <TextBlock
+                        x:Name="TitleText"
+                        FontSize="16"
+                        FontWeight="SemiBold"
+                        MaxLines="2"
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        x:Name="ArtistText"
+                        FontSize="13"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        x:Name="AlbumText"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
+
+            <!--  Fortschritt  -->
+            <Grid Grid.Row="1" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                    x:Name="PositionText"
+                    FontSize="11"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="0:00" />
+                <ProgressBar
+                    x:Name="PositionBar"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Maximum="1" />
+                <TextBlock
+                    x:Name="DurationText"
+                    Grid.Column="2"
+                    FontSize="11"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="0:00" />
+            </Grid>
+
+            <!--  Steuerung  -->
+            <StackPanel
+                Grid.Row="2"
+                HorizontalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    x:Name="ShuffleButton"
+                    Click="OnShuffleClick"
+                    Style="{StaticResource ControlButton}"
+                    ToolTipService.ToolTip="Zufallswiedergabe">
+                    <FontIcon
+                        x:Name="ShuffleIcon"
+                        FontSize="14"
+                        Glyph="&#xE8B1;" />
+                </Button>
+                <Button
+                    x:Name="PreviousButton"
+                    Click="OnPreviousClick"
+                    Style="{StaticResource ControlButton}"
+                    ToolTipService.ToolTip="Zurück">
+                    <FontIcon FontSize="14" Glyph="&#xE892;" />
+                </Button>
+                <Button
+                    x:Name="PlayPauseButton"
+                    Click="OnPlayPauseClick"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Width="44"
+                    Height="44"
+                    Padding="0"
+                    CornerRadius="22"
+                    ToolTipService.ToolTip="Abspielen / Pause">
+                    <FontIcon
+                        x:Name="PlayPauseIcon"
+                        FontSize="16"
+                        Glyph="&#xE768;" />
+                </Button>
+                <Button
+                    x:Name="NextButton"
+                    Click="OnNextClick"
+                    Style="{StaticResource ControlButton}"
+                    ToolTipService.ToolTip="Weiter">
+                    <FontIcon FontSize="14" Glyph="&#xE893;" />
+                </Button>
+                <Button
+                    x:Name="RepeatButton"
+                    Click="OnRepeatClick"
+                    Style="{StaticResource ControlButton}"
+                    ToolTipService.ToolTip="Wiederholen">
+                    <FontIcon
+                        x:Name="RepeatIcon"
+                        FontSize="14"
+                        Glyph="&#xE8EE;" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!--  Spotify läuft nicht  -->
+        <StackPanel
+            x:Name="IdlePanel"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Spacing="12"
+            Visibility="Collapsed">
+            <FontIcon
+                FontSize="40"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Glyph="&#xE8D6;" />
+            <TextBlock
+                HorizontalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="Spotify ist nicht aktiv" />
+            <Button
+                HorizontalAlignment="Center"
+                Click="OnLaunchClick"
+                Content="Spotify starten"
+                Style="{StaticResource AccentButtonStyle}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

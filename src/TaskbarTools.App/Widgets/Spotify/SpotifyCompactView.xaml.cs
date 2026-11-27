@@ -1,12 +1,8 @@
-using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media.Imaging;
 using TaskbarTools.Core.Diagnostics;
 using TaskbarTools.Core.Media;
-using Windows.Storage.Streams;
 
 namespace TaskbarTools.App.Widgets.Spotify;
 
@@ -64,7 +60,7 @@ public sealed partial class SpotifyCompactView : UserControl, IOrientationAware
         if (!state.IsAvailable)
         {
             TitleText.Text = "Spotify";
-            ArtistText.Text = "Nicht aktiv – Klick aufs Symbol startet Spotify";
+            ArtistText.Text = "Nicht aktiv";
             ToolTipService.SetToolTip(TitleText.Parent as FrameworkElement, null);
         }
         else
@@ -116,12 +112,7 @@ public sealed partial class SpotifyCompactView : UserControl, IOrientationAware
 
         try
         {
-            // Mit doppelter Größe dekodieren, damit das Cover auch bei 150–200 % Skalierung scharf ist.
-            var bitmap = new BitmapImage { DecodePixelWidth = 64, DecodePixelType = DecodePixelType.Logical };
-            using var stream = new InMemoryRandomAccessStream();
-            await stream.WriteAsync(bytes.AsBuffer());
-            stream.Seek(0);
-            await bitmap.SetSourceAsync(stream);
+            var bitmap = await CoverLoader.LoadAsync(bytes, decodeWidth: 64);
 
             // Inzwischen kann schon ein anderer Titel da sein.
             if (_shownThumbnailKey != state.ThumbnailKey) return;
@@ -135,8 +126,6 @@ public sealed partial class SpotifyCompactView : UserControl, IOrientationAware
             CoverFallbackIcon.Visibility = Visibility.Visible;
         }
     }
-
-    private void OnCoverPointerReleased(object sender, PointerRoutedEventArgs e) => SpotifyMediaService.LaunchSpotify();
 
     private void OnPlayPauseClick(object sender, RoutedEventArgs e) => _ = _service.TogglePlayPauseAsync();
 

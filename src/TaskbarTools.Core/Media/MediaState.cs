@@ -1,5 +1,13 @@
 namespace TaskbarTools.Core.Media;
 
+/// <summary>Wiederholungsmodus (gleiche Werte wie Windows.Media.MediaPlaybackAutoRepeatMode).</summary>
+public enum MediaRepeatMode
+{
+    None = 0,
+    Track = 1,
+    List = 2,
+}
+
 /// <summary>Momentaufnahme einer Mediensitzung (z. B. Spotify).</summary>
 public sealed record MediaState
 {
@@ -21,6 +29,15 @@ public sealed record MediaState
     public bool CanGoNext { get; init; }
 
     public bool CanGoPrevious { get; init; }
+
+    public bool CanShuffle { get; init; }
+
+    /// <summary>null, wenn die App den Zufallsmodus nicht meldet.</summary>
+    public bool? IsShuffleActive { get; init; }
+
+    public bool CanRepeat { get; init; }
+
+    public MediaRepeatMode RepeatMode { get; init; }
 
     /// <summary>Cover als Bilddaten (PNG/JPEG), null wenn keins vorhanden.</summary>
     public byte[]? Thumbnail { get; init; }

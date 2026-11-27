@@ -174,7 +174,7 @@ Weitere Hinweise: Xbox Game Bar und „Optimierungen für Spiele im Fenstermodus
 | Einstellungen | JSON in `%AppData%\TaskbarTools\settings.json` | einfach |
 | Autostart | `HKCU\…\Run` | kein Admin nötig |
 | Logs | Datei in `%LocalAppData%\TaskbarTools\logs` | für Taskbar-Diagnose |
-| ADB | `AdvancedSharpAdbClient` + vorhandene `adb.exe` (Pfad automatisch suchen oder einstellbar) | Events statt Prozess-Parsing |
+| ADB | **Umgesetzt:** direkt die vorhandene `adb.exe` (Pfad automatisch suchen oder einstellbar), Geräte-Events über `adb track-devices` | Statt `AdvancedSharpAdbClient`: keine Zusatzabhängigkeit, garantiert derselbe adb-Server wie auf der Kommandozeile |
 | Popups | eigene randlose Top-Level-Fenster | Flyouts im Kindfenster der Taskbar würden abgeschnitten |
 
 **Widget-Schnittstelle**, damit neue Widgets einfach dazukommen:

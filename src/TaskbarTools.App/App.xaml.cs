@@ -4,6 +4,9 @@ using TaskbarTools.App.Hosting;
 using TaskbarTools.App.Tray;
 using TaskbarTools.App.Widgets;
 using TaskbarTools.App.Widgets.Headset;
+using TaskbarTools.App.Widgets.Quest;
+using TaskbarTools.Core.Adb;
+using TaskbarTools.Core.Quest;
 using TaskbarTools.App.Widgets.Spotify;
 using TaskbarTools.Core.Settings;
 using TaskbarTools.Core;
@@ -20,6 +23,9 @@ public partial class App : Application
     private TrayIcon? _trayIcon;
     private WidgetManager? _widgetManager;
     private HeadsetWidget? _headsetWidget;
+    private QuestWidget? _questWidget;
+    private AdbClient? _adb;
+    private Microsoft.UI.Dispatching.DispatcherQueue _dispatcher = null!;
 
     public App()
     {
@@ -53,21 +59,56 @@ public partial class App : Application
         }
 
         Log.Info($"TaskbarTools {typeof(App).Assembly.GetName().Version} startet.");
+        _dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
 
         _trayIcon = new TrayIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"), "TaskbarTools", BuildTrayMenu);
 
         _widgetManager = new WidgetManager(CreateWidgets());
-        await _widgetManager.StartAsync();
+        var startWidgets = _widgetManager.StartAsync();
+        await StartAdbAsync();
+        await startWidgets;
     }
 
     private List<ITaskbarWidget> CreateWidgets()
     {
         _headsetWidget = new HeadsetWidget(_settings);
-        return
-        [
-            new SpotifyWidget(),
-            _headsetWidget,
-        ];
+        var widgets = new List<ITaskbarWidget> { new SpotifyWidget(), _headsetWidget };
+
+        var adbPath = AdbLocator.Find(_settings.Current.AdbPath);
+        if (adbPath is null)
+        {
+            Log.Warn("adb.exe nicht gefunden – Quest-Widget ist deaktiviert. (Installieren: winget install Google.PlatformTools)");
+        }
+        else
+        {
+            Log.Info($"adb: {adbPath}");
+            _adb = new AdbClient(adbPath);
+            _questWidget = new QuestWidget(_adb, _settings);
+            _questWidget.Service.WirelessReady += OnQuestWirelessReady;
+            widgets.Add(_questWidget);
+        }
+
+        return widgets;
+    }
+
+    private async Task StartAdbAsync()
+    {
+        if (_adb is null || _questWidget is null) return;
+        try
+        {
+            await _adb.StartAsync();
+            _questWidget.Start();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("ADB konnte nicht gestartet werden", ex);
+        }
+    }
+
+    private void OnQuestWirelessReady(object? sender, string ip)
+    {
+        var model = _questWidget?.Service.State.Model ?? "Quest";
+        _dispatcher.TryEnqueue(() => _trayIcon?.ShowNotification($"{model} per WLAN verbunden", $"Kabel kann ab · {ip}:{QuestService.WirelessPort}"));
     }
 
     private IReadOnlyList<TrayMenuItem> BuildTrayMenu()
@@ -105,6 +146,7 @@ public partial class App : Application
         try
         {
             _widgetManager?.Dispose();
+            _adb?.Dispose();
             _trayIcon?.Dispose();
             _singleInstanceMutex?.ReleaseMutex();
             _singleInstanceMutex?.Dispose();

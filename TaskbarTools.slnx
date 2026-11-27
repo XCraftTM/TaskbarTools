@@ -7,4 +7,7 @@
     <Project Path="src/TaskbarTools.App/TaskbarTools.App.csproj" />
     <Project Path="src/TaskbarTools.Core/TaskbarTools.Core.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TaskbarTools.Core.Tests/TaskbarTools.Core.Tests.csproj" />
+  </Folder>
 </Solution>

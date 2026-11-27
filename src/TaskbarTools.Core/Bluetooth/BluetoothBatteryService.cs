@@ -21,6 +21,8 @@ public sealed record HeadsetState
 
     public bool IsConnected { get; init; }
 
+    public bool IsLowEnergy { get; init; }
+
     /// <summary>Akku in Prozent. Bei getrenntem Gerät der zuletzt bekannte Wert.</summary>
     public int? BatteryPercent { get; init; }
 }
@@ -174,6 +176,7 @@ public sealed partial class BluetoothBatteryService : IDisposable
             Address = device.Address,
             Name = device.Name,
             IsConnected = connected,
+            IsLowEnergy = device.IsLowEnergy,
             BatteryPercent = battery is >= 0 and <= 100 ? battery : null,
         };
     }

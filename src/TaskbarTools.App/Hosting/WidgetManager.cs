@@ -1,6 +1,7 @@
 using Deskband11Lib.WinUI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using TaskbarTools.App.Popups;
 using TaskbarTools.App.Widgets;
 using TaskbarTools.Core.Diagnostics;
 using TaskbarTools.Core.Taskbar;
@@ -22,6 +23,7 @@ public sealed class WidgetManager : IDisposable
     private readonly Dictionary<string, WidgetWindow> _windows = [];
     private readonly DispatcherQueue _dispatcher;
     private readonly UISettings _uiSettings = new();
+    private readonly PopupService _popups = new();
     private ElementTheme _theme;
     private bool _isRebuilding;
     private bool _disposed;
@@ -53,6 +55,7 @@ public sealed class WidgetManager : IDisposable
         Log.Info($"Widgets werden neu aufgebaut ({reason}).");
         try
         {
+            _popups.CloseCurrent();
             var oldWindows = _windows.Values.ToList();
             _windows.Clear();
             foreach (var window in oldWindows) window.Host.Dispose();
@@ -81,6 +84,8 @@ public sealed class WidgetManager : IDisposable
         {
             var window = new WidgetWindow(widget, widget.CreateCompactView(), _theme);
             window.Host.TaskbarWindowRecreationRequired += OnRecreationRequired;
+            window.DetailsRequested += (_, _) => _popups.ToggleDetails(widget, window.Hwnd, window.Host.TaskbarEdge, _theme);
+            window.MenuRequested += (_, anchor) => _popups.ToggleMenu(widget, window.Hwnd, window.Host.TaskbarEdge, _theme, anchor);
             _windows[widget.Id] = window;
 
             await window.Host.AttachWhenLayoutReadyAsync();
@@ -143,6 +148,7 @@ public sealed class WidgetManager : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _popups.CloseCurrent();
         _uiSettings.ColorValuesChanged -= OnColorValuesChanged;
         foreach (var widget in _widgets) widget.VisibilityChanged -= OnWidgetVisibilityChanged;
         foreach (var window in _windows.Values)

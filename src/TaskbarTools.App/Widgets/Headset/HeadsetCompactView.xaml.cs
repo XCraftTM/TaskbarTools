@@ -7,9 +7,6 @@ namespace TaskbarTools.App.Widgets.Headset;
 
 public sealed partial class HeadsetCompactView : UserControl, IOrientationAware
 {
-    private const int LowThreshold = 20;
-    private const int CautionThreshold = 40;
-
     private readonly BluetoothBatteryService _service;
 
     public HeadsetCompactView(BluetoothBatteryService service)
@@ -56,11 +53,8 @@ public sealed partial class HeadsetCompactView : UserControl, IOrientationAware
         // Getrennt: ausgegraut, Wert ist nur der zuletzt bekannte.
         Root.Opacity = state.IsConnected ? 1.0 : 0.45;
 
-        var isDark = ActualTheme == ElementTheme.Dark;
-        var brush = !state.IsConnected || percent is null ? null
-            : percent <= LowThreshold ? new SolidColorBrush(isDark ? CriticalDark : CriticalLight)
-            : percent <= CautionThreshold ? new SolidColorBrush(isDark ? CautionDark : CautionLight)
-            : null;
+        var color = BatteryColors.For(percent, state.IsConnected, ActualTheme == ElementTheme.Dark);
+        var brush = color is { } c ? new SolidColorBrush(c) : null;
         if (brush is null)
         {
             BatteryIcon.ClearValue(IconElement.ForegroundProperty);
@@ -83,10 +77,4 @@ public sealed partial class HeadsetCompactView : UserControl, IOrientationAware
         var step = (int)Math.Round(Math.Clamp(percent.Value, 0, 100) / 10.0);
         return step >= 10 ? "" : ((char)(0xE850 + step)).ToString();
     }
-
-    // Werte von SystemFillColorCritical/Caution aus WinUI, je Farbmodus.
-    private static readonly Windows.UI.Color CriticalLight = Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
-    private static readonly Windows.UI.Color CriticalDark = Windows.UI.Color.FromArgb(255, 0xFF, 0x99, 0xA4);
-    private static readonly Windows.UI.Color CautionLight = Windows.UI.Color.FromArgb(255, 0x9D, 0x5D, 0x00);
-    private static readonly Windows.UI.Color CautionDark = Windows.UI.Color.FromArgb(255, 0xFC, 0xE1, 0x00);
 }
