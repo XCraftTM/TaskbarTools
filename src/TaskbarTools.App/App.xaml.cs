@@ -7,6 +7,7 @@ using TaskbarTools.App.Widgets.Headset;
 using TaskbarTools.App.Widgets.Quest;
 using TaskbarTools.Core.Adb;
 using TaskbarTools.Core.Quest;
+using TaskbarTools.Core.Taskbar;
 using TaskbarTools.App.Widgets.Spotify;
 using TaskbarTools.Core.Settings;
 using TaskbarTools.Core;
@@ -25,6 +26,7 @@ public partial class App : Application
     private HeadsetWidget? _headsetWidget;
     private QuestWidget? _questWidget;
     private AdbClient? _adb;
+    private TaskbarZOrderGuard? _taskbarGuard;
     private Microsoft.UI.Dispatching.DispatcherQueue _dispatcher = null!;
 
     public App()
@@ -62,6 +64,10 @@ public partial class App : Application
         _dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
 
         _trayIcon = new TrayIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"), "TaskbarTools", BuildTrayMenu);
+
+        // Läuft unabhängig von den Widgets, damit er auch während eines Neuaufbaus aktiv ist.
+        _taskbarGuard = new TaskbarZOrderGuard(() => _settings.Current.TaskbarFixExcludedProcesses);
+        if (_settings.Current.TaskbarFixEnabled) _taskbarGuard.Start();
 
         _widgetManager = new WidgetManager(CreateWidgets());
         var startWidgets = _widgetManager.StartAsync();
@@ -120,12 +126,31 @@ public partial class App : Application
             items.Add(TrayMenuItem.Separator);
         }
 
+        if (_taskbarGuard is not null)
+        {
+            items.Add(new("Taskbar immer im Vordergrund halten", ToggleTaskbarGuard, IsChecked: _taskbarGuard.IsRunning));
+            var info = _taskbarGuard.LastCorrection is { } last
+                ? $"   {_taskbarGuard.CorrectionCount}× korrigiert, zuletzt {last:HH:mm}"
+                : "   bisher keine Korrektur nötig";
+            items.Add(new(info, null, IsEnabled: false));
+            items.Add(TrayMenuItem.Separator);
+        }
+
         items.Add(new("Widgets neu laden", () => _ = _widgetManager?.RebuildAsync("manuell")));
         items.Add(new("Log-Ordner öffnen", () => OpenFolder(AppPaths.LogDirectory)));
         items.Add(new("Einstellungsordner öffnen", () => OpenFolder(AppPaths.ConfigDirectory)));
         items.Add(TrayMenuItem.Separator);
         items.Add(new("Beenden", Shutdown));
         return items;
+    }
+
+    private void ToggleTaskbarGuard()
+    {
+        if (_taskbarGuard is null) return;
+        var enable = !_taskbarGuard.IsRunning;
+        if (enable) _taskbarGuard.Start();
+        else _taskbarGuard.Stop();
+        _settings.Update(s => s.TaskbarFixEnabled = enable);
     }
 
     private static void OpenFolder(string path)
@@ -147,6 +172,7 @@ public partial class App : Application
         {
             _widgetManager?.Dispose();
             _adb?.Dispose();
+            _taskbarGuard?.Dispose();
             _trayIcon?.Dispose();
             _singleInstanceMutex?.ReleaseMutex();
             _singleInstanceMutex?.Dispose();

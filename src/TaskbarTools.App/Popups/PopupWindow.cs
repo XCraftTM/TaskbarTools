@@ -78,9 +78,12 @@ public sealed class PopupWindow : Window
     public void ShowAt(nint widgetHwnd, TaskbarEdge edge, PointInt32? anchorScreen = null)
     {
         var scale = Math.Max(1, GetDpiForWindow(widgetHwnd)) / 96.0;
-        var width = (int)Math.Ceiling(ContentWidth * scale);
-        var height = (int)Math.Ceiling(ContentHeight * scale);
         var gap = (int)Math.Round(GapDip * scale);
+
+        // Die Inhaltsfläche (ohne Rahmen) muss genau so groß sein wie der Inhalt – sonst wird rechts/unten abgeschnitten.
+        AppWindow.ResizeClient(new SizeInt32((int)Math.Ceiling(ContentWidth * scale), (int)Math.Ceiling(ContentHeight * scale)));
+        var width = AppWindow.Size.Width;
+        var height = AppWindow.Size.Height;
 
         GetWindowRect(widgetHwnd, out var widget);
         var taskbarHwnd = GetParent(widgetHwnd);
@@ -117,7 +120,7 @@ public sealed class PopupWindow : Window
         x = Math.Clamp(x, monitor.Left + gap, Math.Max(monitor.Left + gap, monitor.Right - width - gap));
         y = Math.Clamp(y, monitor.Top + gap, Math.Max(monitor.Top + gap, monitor.Bottom - height - gap));
 
-        AppWindow.MoveAndResize(new RectInt32(x, y, width, height));
+        AppWindow.Move(new PointInt32(x, y));
         Activate();
     }
 

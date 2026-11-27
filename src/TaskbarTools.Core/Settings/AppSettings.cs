@@ -21,6 +21,12 @@ public sealed class AppSettings
 
     /// <summary>Zuletzt bekannte WLAN-IP der Quest, für das automatische Wiederverbinden.</summary>
     public string? QuestLastIp { get; set; }
+
+    /// <summary>Taskbar-Wächter: hält die Taskbar im Vordergrund, wenn Explorer das fälschlich aufhebt.</summary>
+    public bool TaskbarFixEnabled { get; set; } = true;
+
+    /// <summary>Prozessnamen (ohne .exe), bei denen die Taskbar nie nach vorne geholt wird (z. B. Spiele im randlosen Fenster).</summary>
+    public List<string> TaskbarFixExcludedProcesses { get; set; } = [];
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
