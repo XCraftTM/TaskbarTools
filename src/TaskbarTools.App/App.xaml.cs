@@ -3,7 +3,7 @@ using Microsoft.UI.Xaml;
 using TaskbarTools.App.Hosting;
 using TaskbarTools.App.Tray;
 using TaskbarTools.App.Widgets;
-using TaskbarTools.App.Widgets.Placeholder;
+using TaskbarTools.App.Widgets.Spotify;
 using TaskbarTools.Core;
 using TaskbarTools.Core.Diagnostics;
 
@@ -58,7 +58,7 @@ public partial class App : Application
 
     private static List<ITaskbarWidget> CreateWidgets() =>
     [
-        new PlaceholderWidget(),
+        new SpotifyWidget(),
     ];
 
     private IReadOnlyList<TrayMenuItem> BuildTrayMenu() =>
