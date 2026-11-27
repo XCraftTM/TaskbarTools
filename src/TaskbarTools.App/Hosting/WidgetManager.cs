@@ -28,9 +28,13 @@ public sealed class WidgetManager : IDisposable
     private bool _isRebuilding;
     private bool _disposed;
 
-    public WidgetManager(IReadOnlyList<ITaskbarWidget> widgets)
+    private readonly Func<ITaskbarWidget, bool> _isEnabled;
+
+    /// <param name="isEnabled">Ob der Nutzer das Widget eingeschaltet hat (Einstellungen).</param>
+    public WidgetManager(IReadOnlyList<ITaskbarWidget> widgets, Func<ITaskbarWidget, bool> isEnabled)
     {
         _widgets = widgets;
+        _isEnabled = isEnabled;
         _dispatcher = DispatcherQueue.GetForCurrentThread() ?? throw new InvalidOperationException("WidgetManager muss auf dem UI-Thread erstellt werden.");
         _theme = CurrentTheme();
         _uiSettings.ColorValuesChanged += OnColorValuesChanged;
@@ -45,7 +49,17 @@ public sealed class WidgetManager : IDisposable
     /// Parallel anhängen: Die Library wartet pro Fenster bis zu 15 s auf die Button-Vermessung der Taskbar
     /// (bei automatisch ausgeblendeter Taskbar praktisch immer). Nacheinander würde das pro Widget addieren.
     /// </summary>
-    private Task ShowAllVisibleAsync() => Task.WhenAll(_widgets.Where(w => w.IsVisible).Select(ShowAsync));
+    private Task ShowAllVisibleAsync() => Task.WhenAll(_widgets.Where(ShouldShow).Select(ShowAsync));
+
+    private bool ShouldShow(ITaskbarWidget widget) => widget.IsVisible && _isEnabled(widget);
+
+    /// <summary>Nach Änderung der Widget-Schalter in den Einstellungen aufrufen.</summary>
+    public async Task ApplyEnabledAsync()
+    {
+        if (_isRebuilding || _disposed) return;
+        foreach (var widget in _widgets.Where(w => !ShouldShow(w))) Hide(widget);
+        await Task.WhenAll(_widgets.Where(ShouldShow).Select(ShowAsync));
+    }
 
     /// <summary>Alle Widget-Fenster verwerfen und neu in die Taskbar hängen.</summary>
     public async Task RebuildAsync(string reason)
@@ -127,7 +141,7 @@ public sealed class WidgetManager : IDisposable
         _dispatcher.TryEnqueue(async () =>
         {
             if (_disposed || _isRebuilding) return;
-            if (widget.IsVisible) await ShowAsync(widget);
+            if (ShouldShow(widget)) await ShowAsync(widget);
             else Hide(widget);
         });
     }

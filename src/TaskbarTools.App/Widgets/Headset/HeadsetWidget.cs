@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
-using TaskbarTools.App.Tray;
 using TaskbarTools.Core.Bluetooth;
 using TaskbarTools.Core.Diagnostics;
 using TaskbarTools.Core.Settings;
@@ -56,10 +55,6 @@ public sealed class HeadsetWidget : ITaskbarWidget
         return actions;
     }
 
-    /// <summary>Einträge fürs Tray-Menü: Geräteauswahl.</summary>
-    public IReadOnlyList<TrayMenuItem> GetTrayMenuItems() =>
-        GetDeviceChoices().Select(c => new TrayMenuItem($"Kopfhörer: {c.Label}", () => SelectDevice(c.Address), IsChecked: c.IsSelected)).ToList();
-
     public static void OpenSettings(string uri)
     {
         try
@@ -72,7 +67,8 @@ public sealed class HeadsetWidget : ITaskbarWidget
         }
     }
 
-    private List<DeviceChoice> GetDeviceChoices()
+    /// <summary>"Automatisch" plus alle gekoppelten Geräte mit Akkuanzeige.</summary>
+    public List<DeviceChoice> GetDeviceChoices()
     {
         var choices = new List<DeviceChoice> { new("Automatisch", null, _service.PreferredAddress is null) };
         foreach (var device in BluetoothBatteryService.FindBatteryDevices())
@@ -83,7 +79,7 @@ public sealed class HeadsetWidget : ITaskbarWidget
         return choices;
     }
 
-    private void SelectDevice(string? address)
+    public void SelectDevice(string? address)
     {
         _settings.Update(s => s.HeadsetAddress = address);
         _service.PreferredAddress = address;
@@ -103,5 +99,5 @@ public sealed class HeadsetWidget : ITaskbarWidget
         _service.Dispose();
     }
 
-    private sealed record DeviceChoice(string Label, string? Address, bool IsSelected);
+    public sealed record DeviceChoice(string Label, string? Address, bool IsSelected);
 }

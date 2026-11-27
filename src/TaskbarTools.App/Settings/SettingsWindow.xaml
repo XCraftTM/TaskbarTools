@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="TaskbarTools.App.Settings.SettingsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="TaskbarTools – Einstellungen">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="Root">
+        <Grid.Resources>
+            <Style x:Key="Card" TargetType="Border">
+                <Setter Property="Padding" Value="16,12" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+            </Style>
+            <Style x:Key="SectionHeader" BasedOn="{StaticResource BodyStrongTextBlockStyle}" TargetType="TextBlock">
+                <Setter Property="Margin" Value="2,20,0,6" />
+            </Style>
+            <Style x:Key="Description" BasedOn="{StaticResource CaptionTextBlockStyle}" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+        </Grid.Resources>
+
+        <ScrollViewer Padding="28,16,28,24">
+            <StackPanel MaxWidth="720" Spacing="4">
+                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Einstellungen" />
+
+                <!--  Allgemein  -->
+                <TextBlock Style="{StaticResource SectionHeader}" Text="Allgemein" />
+                <Border Style="{StaticResource Card}">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Mit Windows starten" />
+                            <TextBlock x:Name="AutostartDescription" Style="{StaticResource Description}" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            x:Name="AutostartToggle"
+                            Grid.Column="1"
+                            MinWidth="0"
+                            Toggled="OnAutostartToggled" />
+                    </Grid>
+                </Border>
+
+                <!--  Widgets  -->
+                <TextBlock Style="{StaticResource SectionHeader}" Text="Widgets in der Taskbar" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel x:Name="WidgetTogglePanel" Spacing="4" />
+                </Border>
+
+                <!--  Kopfhörer  -->
+                <TextBlock Style="{StaticResource SectionHeader}" Text="Kopfhörer" />
+                <Border Style="{StaticResource Card}">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Gerät" />
+                            <TextBlock Style="{StaticResource Description}" Text="Automatisch nimmt den verbundenen Kopfhörer. Angezeigt werden gekoppelte Geräte, die einen Akkustand melden." />
+                        </StackPanel>
+                        <ComboBox
+                            x:Name="HeadsetCombo"
+                            Grid.Column="1"
+                            MinWidth="220"
+                            VerticalAlignment="Center"
+                            SelectionChanged="OnHeadsetSelectionChanged" />
+                    </Grid>
+                </Border>
+
+                <!--  Quest  -->
+                <TextBlock Style="{StaticResource SectionHeader}" Text="Meta Quest" />
+                <StackPanel Spacing="4">
+                    <Border Style="{StaticResource Card}">
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Wireless ADB automatisch aktivieren" />
+                                <TextBlock Style="{StaticResource Description}" Text="Beim Anstecken per USB: tcpip 5555 und Verbindung per WLAN, danach kann das Kabel ab." />
+                            </StackPanel>
+                            <ToggleSwitch
+                                x:Name="AutoWirelessToggle"
+                                Grid.Column="1"
+                                MinWidth="0"
+                                Toggled="OnAutoWirelessToggled" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Pfad zu adb.exe" />
+                            <TextBox
+                                x:Name="AdbPathBox"
+                                LostFocus="OnAdbPathLostFocus"
+                                PlaceholderText="Leer = automatisch suchen" />
+                            <TextBlock x:Name="AdbPathDescription" Style="{StaticResource Description}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!--  Taskbar  -->
+                <TextBlock Style="{StaticResource SectionHeader}" Text="Taskbar" />
+                <StackPanel Spacing="4">
+                    <Border Style="{StaticResource Card}">
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Taskbar immer im Vordergrund halten" />
+                                <TextBlock x:Name="GuardDescription" Style="{StaticResource Description}" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                x:Name="GuardToggle"
+                                Grid.Column="1"
+                                MinWidth="0"
+                                Toggled="OnGuardToggled" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Ausnahmen" />
+                            <TextBlock Style="{StaticResource Description}" Text="Programme, bei denen die Taskbar nie nach vorne geholt wird, z. B. Spiele im randlosen Fenster. Ein Prozessname pro Zeile (ohne .exe)." />
+                            <TextBox
+                                x:Name="ExclusionsBox"
+                                MinHeight="72"
+                                AcceptsReturn="True"
+                                LostFocus="OnExclusionsLostFocus"
+                                PlaceholderText="z. B. Cyberpunk2077"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!--  Info  -->
+                <TextBlock Style="{StaticResource SectionHeader}" Text="Info" />
+                <Border Style="{StaticResource Card}">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock x:Name="VersionText" />
+                            <TextBlock x:Name="ExePathText" Style="{StaticResource Description}" />
+                        </StackPanel>
+                        <StackPanel
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="8">
+                            <Button Click="OnOpenLogsClick" Content="Logs" />
+                            <Button Click="OnOpenConfigClick" Content="Einstellungsordner" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

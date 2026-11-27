@@ -27,6 +27,9 @@ public sealed class AppSettings
 
     /// <summary>Prozessnamen (ohne .exe), bei denen die Taskbar nie nach vorne geholt wird (z. B. Spiele im randlosen Fenster).</summary>
     public List<string> TaskbarFixExcludedProcesses { get; set; } = [];
+
+    /// <summary>Ausgeschaltete Widgets (Ids wie "spotify", "headset", "quest").</summary>
+    public List<string> DisabledWidgets { get; set; } = [];
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
