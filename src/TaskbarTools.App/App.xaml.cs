@@ -3,7 +3,9 @@ using Microsoft.UI.Xaml;
 using TaskbarTools.App.Hosting;
 using TaskbarTools.App.Tray;
 using TaskbarTools.App.Widgets;
+using TaskbarTools.App.Widgets.Headset;
 using TaskbarTools.App.Widgets.Spotify;
+using TaskbarTools.Core.Settings;
 using TaskbarTools.Core;
 using TaskbarTools.Core.Diagnostics;
 
@@ -13,9 +15,11 @@ public partial class App : Application
 {
     private const string SingleInstanceMutexName = @"Local\TaskbarTools.SingleInstance";
 
+    private readonly SettingsStore _settings = new();
     private Mutex? _singleInstanceMutex;
     private TrayIcon? _trayIcon;
     private WidgetManager? _widgetManager;
+    private HeadsetWidget? _headsetWidget;
 
     public App()
     {
@@ -56,18 +60,32 @@ public partial class App : Application
         await _widgetManager.StartAsync();
     }
 
-    private static List<ITaskbarWidget> CreateWidgets() =>
-    [
-        new SpotifyWidget(),
-    ];
+    private List<ITaskbarWidget> CreateWidgets()
+    {
+        _headsetWidget = new HeadsetWidget(_settings);
+        return
+        [
+            new SpotifyWidget(),
+            _headsetWidget,
+        ];
+    }
 
-    private IReadOnlyList<TrayMenuItem> BuildTrayMenu() =>
-    [
-        new("Widgets neu laden", () => _ = _widgetManager?.RebuildAsync("manuell")),
-        new("Log-Ordner öffnen", () => OpenFolder(AppPaths.LogDirectory)),
-        TrayMenuItem.Separator,
-        new("Beenden", Shutdown),
-    ];
+    private IReadOnlyList<TrayMenuItem> BuildTrayMenu()
+    {
+        var items = new List<TrayMenuItem>();
+        if (_headsetWidget is not null)
+        {
+            items.AddRange(_headsetWidget.GetTrayMenuItems());
+            items.Add(TrayMenuItem.Separator);
+        }
+
+        items.Add(new("Widgets neu laden", () => _ = _widgetManager?.RebuildAsync("manuell")));
+        items.Add(new("Log-Ordner öffnen", () => OpenFolder(AppPaths.LogDirectory)));
+        items.Add(new("Einstellungsordner öffnen", () => OpenFolder(AppPaths.ConfigDirectory)));
+        items.Add(TrayMenuItem.Separator);
+        items.Add(new("Beenden", Shutdown));
+        return items;
+    }
 
     private static void OpenFolder(string path)
     {

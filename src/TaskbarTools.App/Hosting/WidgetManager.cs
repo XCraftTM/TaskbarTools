@@ -37,10 +37,13 @@ public sealed class WidgetManager : IDisposable
 
     public IReadOnlyList<ITaskbarWidget> Widgets => _widgets;
 
-    public async Task StartAsync()
-    {
-        foreach (var widget in _widgets.Where(w => w.IsVisible)) await ShowAsync(widget);
-    }
+    public Task StartAsync() => ShowAllVisibleAsync();
+
+    /// <summary>
+    /// Parallel anhängen: Die Library wartet pro Fenster bis zu 15 s auf die Button-Vermessung der Taskbar
+    /// (bei automatisch ausgeblendeter Taskbar praktisch immer). Nacheinander würde das pro Widget addieren.
+    /// </summary>
+    private Task ShowAllVisibleAsync() => Task.WhenAll(_widgets.Where(w => w.IsVisible).Select(ShowAsync));
 
     /// <summary>Alle Widget-Fenster verwerfen und neu in die Taskbar hängen.</summary>
     public async Task RebuildAsync(string reason)
@@ -58,7 +61,7 @@ public sealed class WidgetManager : IDisposable
             await Task.Delay(RecreateDelay);
             if (_disposed) return;
 
-            foreach (var widget in _widgets.Where(w => w.IsVisible)) await ShowAsync(widget);
+            await ShowAllVisibleAsync();
             foreach (var window in oldWindows) CloseWindow(window);
         }
         catch (Exception ex)
