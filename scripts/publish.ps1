@@ -24,6 +24,16 @@ $root = Split-Path -Parent $PSScriptRoot
 $platform = if ($Runtime -eq "win-arm64") { "ARM64" } else { "x64" }
 $output = Join-Path $root "publish\$Runtime"
 
+# Eine laufende Instanz sperrt ihre Dateien: vor dem Bauen beenden, wenn sie aus dem Ausgabeordner läuft
+# oder ohnehin installiert (und damit neu gestartet) wird.
+$running = Get-Process TaskbarTools -ErrorAction SilentlyContinue |
+    Where-Object { $Install -or ($_.Path -and $_.Path.StartsWith($output, [StringComparison]::OrdinalIgnoreCase)) }
+if ($running) {
+    Write-Host "Beende laufendes TaskbarTools ..."
+    $running | Stop-Process -Force
+    Start-Sleep -Milliseconds 500
+}
+
 Write-Host "Baue Release ($Runtime) nach $output ..."
 dotnet publish (Join-Path $root "src\TaskbarTools.App\TaskbarTools.App.csproj") -c Release -r $Runtime -p:Platform=$platform -o $output --nologo
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish ist fehlgeschlagen." }
@@ -31,13 +41,6 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet publish ist fehlgeschlagen." }
 if (-not $Install) {
     Write-Host "Fertig: $(Join-Path $output 'TaskbarTools.exe')"
     return
-}
-
-$running = Get-Process TaskbarTools -ErrorAction SilentlyContinue
-if ($running) {
-    Write-Host "Beende laufendes TaskbarTools ..."
-    $running | Stop-Process -Force
-    Start-Sleep -Milliseconds 500
 }
 
 Write-Host "Installiere nach $InstallDir ..."
@@ -48,3 +51,5 @@ if ($LASTEXITCODE -ge 8) { throw "Kopieren ist fehlgeschlagen (robocopy $LASTEXI
 $exe = Join-Path $InstallDir "TaskbarTools.exe"
 Start-Process $exe
 Write-Host "Installiert und gestartet: $exe"
+# robocopy meldet 1 = "Dateien kopiert"; das ist Erfolg.
+exit 0
