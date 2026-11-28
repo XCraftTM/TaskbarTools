@@ -71,6 +71,9 @@ public partial class App : Application
         }
 
         Log.Info($"TaskbarTools {typeof(App).Assembly.GetName().Version} startet ({Environment.ProcessPath}).");
+        Log.Info(Autostart.RegisteredPath is { } autostartPath
+            ? $"Autostart: {(Environment.ProcessPath is { } self && Autostart.IsEnabledFor(self) ? "aktiv" : $"zeigt auf andere Kopie ({autostartPath})")}"
+            : "Autostart: nicht eingetragen");
         _dispatcher = DispatcherQueue.GetForCurrentThread();
         ListenForShowSettings();
 

@@ -45,6 +45,7 @@
                         </StackPanel>
                         <ToggleSwitch
                             x:Name="AutostartToggle"
+                            AutomationProperties.Name="Mit Windows starten"
                             Grid.Column="1"
                             MinWidth="0"
                             Toggled="OnAutostartToggled" />
@@ -93,6 +94,7 @@
                             </StackPanel>
                             <ToggleSwitch
                                 x:Name="AutoWirelessToggle"
+                                AutomationProperties.Name="Wireless ADB automatisch aktivieren"
                                 Grid.Column="1"
                                 MinWidth="0"
                                 Toggled="OnAutoWirelessToggled" />
@@ -125,6 +127,7 @@
                             </StackPanel>
                             <ToggleSwitch
                                 x:Name="GuardToggle"
+                                AutomationProperties.Name="Taskbar immer im Vordergrund halten"
                                 Grid.Column="1"
                                 MinWidth="0"
                                 Toggled="OnGuardToggled" />

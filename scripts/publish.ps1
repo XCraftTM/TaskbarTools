@@ -5,8 +5,8 @@
 .DESCRIPTION
     Erstellt einen eigenständigen Ordner (kein .NET oder Windows App SDK auf dem Zielrechner nötig)
     unter publish\<Runtime>. Mit -Install wird er nach %LOCALAPPDATA%\Programs\TaskbarTools kopiert
-    (laufende Instanz wird vorher beendet) und von dort gestartet.
-    Autostart danach in den Einstellungen von TaskbarTools einschalten.
+    (laufende Instanz wird vorher beendet), als Autostart eingetragen (außer mit -NoAutostart)
+    und von dort gestartet.
 
 .EXAMPLE
     .\scripts\publish.ps1
@@ -16,7 +16,9 @@ param(
     [ValidateSet("win-x64", "win-arm64")]
     [string]$Runtime = "win-x64",
     [switch]$Install,
-    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA "Programs\TaskbarTools")
+    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA "Programs\TaskbarTools"),
+    # Mit -Install wird der Autostart standardmäßig eingetragen; mit -NoAutostart nicht.
+    [switch]$NoAutostart
 )
 
 $ErrorActionPreference = "Stop"
@@ -49,6 +51,11 @@ robocopy $output $InstallDir /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "Kopieren ist fehlgeschlagen (robocopy $LASTEXITCODE)." }
 
 $exe = Join-Path $InstallDir "TaskbarTools.exe"
+if (-not $NoAutostart) {
+    # Gleicher Eintrag wie der Schalter "Mit Windows starten" in den Einstellungen.
+    Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "TaskbarTools" -Value "`"$exe`""
+    Write-Host "Autostart eingetragen."
+}
 Start-Process $exe
 Write-Host "Installiert und gestartet: $exe"
 # robocopy meldet 1 = "Dateien kopiert"; das ist Erfolg.

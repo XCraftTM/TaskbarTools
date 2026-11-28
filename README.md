@@ -26,11 +26,14 @@ dotnet test --project tests/TaskbarTools.Core.Tests/TaskbarTools.Core.Tests.cspr
 # Release bauen (eigenständiger Ordner unter publish\win-x64)
 .\scripts\publish.ps1
 
-# Release bauen und nach %LOCALAPPDATA%\Programs\TaskbarTools installieren + starten
+# Release bauen, nach %LOCALAPPDATA%\Programs\TaskbarTools installieren, Autostart eintragen, starten
 .\scripts\publish.ps1 -Install
+
+# … ohne Autostart
+.\scripts\publish.ps1 -Install -NoAutostart
 ```
 
-Danach in den Einstellungen „Mit Windows starten“ einschalten. Einstellungen öffnen: Tray-Icon → „Einstellungen …“ oder die exe ein zweites Mal starten.
+Autostart lässt sich jederzeit in den Einstellungen umschalten („Mit Windows starten“). Ob er aktiv ist, steht beim Start im Log. Einstellungen öffnen: Tray-Icon → „Einstellungen …“ oder die exe ein zweites Mal starten.
 
 ## Wie es funktioniert
 
