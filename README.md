@@ -1,62 +1,76 @@
 # TaskbarTools
 
-Kleine Widgets direkt in der Windows-11-Taskbar, gebaut mit [Deskband11Lib](https://github.com/airtaxi/Deskband11Lib) (WinUI 3, .NET 10).
+Small widgets right inside the Windows 11 taskbar, built with [Deskband11Lib](https://github.com/airtaxi/Deskband11Lib) (WinUI 3, .NET 10).
 
-| Widget | Anzeige | Linksklick | Rechtsklick |
+> The app's user interface is currently in German.
+
+| Widget | Shows | Left click | Right click |
 |---|---|---|---|
-| **Spotify** | Cover, Titel, Fortschritt, ⏮ ⏯ ⏭ | großes Cover, Zeit, Zufall/Wiederholen | Spotify öffnen, Steuerung, Titel kopieren |
-| **Geräte-Akku** (beliebig oft) | Symbol je Geräteart (Kopfhörer, Maus, Tastatur, Controller, …), Akku in % | Name, Art, Status, Akku | Bluetooth-Einstellungen, anderes Gerät wählen |
-| **Meta Quest** | Akku, beim Laden Restzeit | Leistung, mAh, Temperatur, Verbindung | Wireless ADB, WLAN trennen, IP kopieren, scrcpy |
-| **Schnellschalter** (beliebig oft) | runder Knopf, Akzentfarbe = an | – (Klick schaltet um) | umschalten, zugehörige Windows-Einstellungen |
+| **Spotify** | Cover, title, progress, ⏮ ⏯ ⏭ | Large cover, time, shuffle/repeat | Open Spotify, controls, copy title |
+| **Device battery** (any number) | Icon per device kind (headphones, mouse, keyboard, controller, …), battery in % | Name, kind, status, battery | Bluetooth settings, choose another device |
+| **Meta Quest** | Battery, remaining charge time while charging | Power, mAh, temperature, connection | Wireless ADB, disconnect Wi-Fi, copy IP, scrcpy |
+| **Quick toggle** (any number) | Round button, accent color = on | – (click toggles) | Toggle, related Windows settings page |
 
-Schnellschalter: Taskbar automatisch ausblenden, dunkler Modus, Bluetooth, WLAN, Mikrofon stumm, Wachhalten, versteckte Dateien, Dateiendungen, Energieplan Höchstleistung, Windows Update 7 Tage pausieren (mit UAC-Abfrage).
+Quick toggles: auto-hide taskbar, dark mode, Bluetooth, Wi-Fi, mute microphone, keep awake, hidden files, file extensions, high performance power plan, pause Windows Update for 7 days (asks for admin rights).
 
-**Widget-Editor** (Tray → „Widget-Editor …“ oder Rechtsklick auf ein Widget): nachgebaute Taskbar mit den drei Bereichen „ganz links“, „neben dem Startknopf“ und „neben dem Infobereich“. Widgets per Drag & Drop verschieben, über die Palette hinzufügen, per Klick konfigurieren oder entfernen. Jedes Widget erscheint wahlweise auf allen Monitoren, nur auf dem Hauptmonitor oder nur auf den Nebenmonitoren. Rechts vom Infobereich ist in Windows kein Platz für fremde Inhalte.
+**Widget editor** (tray icon → "Widget-Editor …" or right-click a widget): a mock taskbar with three areas: far left, next to the Start button, and next to the notification area. Drag & drop widgets to rearrange them, add new ones from the palette, click one to configure or remove it. Each widget can appear on all monitors, only the primary monitor or only secondary monitors. Windows offers no room for third-party content to the right of the notification area.
 
-Dazu kommt der **Taskbar-Wächter**: Er holt die (automatisch ausgeblendete) Taskbar zurück nach vorne, wenn Windows sie fälschlich hinter normale Fenster legt.
+Also included is the **taskbar guard**: it brings the (auto-hidden) taskbar back to the front when Windows wrongly puts it behind normal windows.
 
-## Voraussetzungen
+## Installation
 
-- Windows 11 (getestet mit Build 26300), .NET 10 SDK zum Bauen
-- Für die Quest: `adb` (z. B. `winget install Google.PlatformTools`), Entwicklermodus an der Quest, USB-Debugging einmal erlaubt
-- Optional: `scrcpy` für die Bildschirmspiegelung
+1. Download `TaskbarTools-<version>-win-x64.zip` from [Releases](https://github.com/XCraftTM/TaskbarTools/releases).
+2. Extract it to a permanent folder, e.g. `%LOCALAPPDATA%\Programs\TaskbarTools`.
+3. Start `TaskbarTools.exe`. The build is not code-signed, so SmartScreen may warn on first start ("More info" → "Run anyway").
+4. Turn on "Mit Windows starten" (start with Windows) in the settings if you like.
 
-## Bauen und Installieren
+The release is self-contained: no .NET or Windows App SDK runtime needs to be installed.
+
+## Requirements
+
+- Windows 11 24H2 or later (build 26100+, tested on 26300)
+- For the Quest widget: `adb` (e.g. `winget install Google.PlatformTools`), developer mode on the Quest, USB debugging allowed once
+- Optional: `scrcpy` for screen mirroring
+- To build: .NET 10 SDK
+
+## Building
 
 ```powershell
-# Entwickeln
+# Development
 dotnet build TaskbarTools.slnx -p:Platform=x64
 dotnet test --project tests/TaskbarTools.Core.Tests/TaskbarTools.Core.Tests.csproj -p:Platform=x64
 
-# Release bauen (eigenständiger Ordner unter publish\win-x64)
+# Release build (self-contained folder in publish\win-x64)
 .\scripts\publish.ps1
 
-# Release bauen, nach %LOCALAPPDATA%\Programs\TaskbarTools installieren, Autostart eintragen, starten
+# Release build, install to %LOCALAPPDATA%\Programs\TaskbarTools, register autostart, start
 .\scripts\publish.ps1 -Install
 
-# … ohne Autostart
+# ... without autostart
 .\scripts\publish.ps1 -Install -NoAutostart
 ```
 
-Autostart lässt sich jederzeit in den Einstellungen umschalten („Mit Windows starten“). Ob er aktiv ist, steht beim Start im Log.
+> **Terminals inside MSIX apps:** A process started from a packaged app (Store terminal, Claude Desktop, …) sees a virtualized `AppData` and `HKCU`. That's why `publish.ps1 -Install` starts TaskbarTools via Task Scheduler, and TaskbarTools registers its own autostart (`--enable-autostart`). If you start the exe by hand, double-click it in Explorer rather than launching it from such a terminal. Open settings: tray icon → "Einstellungen …" or start the exe a second time.
 
-> **Hinweis zu Terminals aus MSIX-Apps:** Ein Prozess, der aus einer paketierten App heraus startet (Store-Terminal, Claude Desktop, …), sieht ein virtualisiertes `AppData` und `HKCU`. Deshalb startet `publish.ps1 -Install` TaskbarTools über die Aufgabenplanung, und TaskbarTools trägt seinen Autostart selbst ein (`--enable-autostart`). Startest du die exe von Hand, dann per Doppelklick im Explorer und nicht aus so einem Terminal. Einstellungen öffnen: Tray-Icon → „Einstellungen …“ oder die exe ein zweites Mal starten.
+## How it works
 
-## Wie es funktioniert
+- **Widgets:** Each widget is a small window that Deskband11Lib attaches to the taskbar as a child window. After an Explorer restart or DPI change, all of them are reattached. Popups are separate borderless windows, because XAML flyouts would be clipped by the taskbar window.
+- **Spotify:** Windows media API (Global System Media Transport Controls), no Spotify login needed.
+- **Device battery:** Device properties via cfgmgr32. The battery level comes from the "Hands-Free AG" node (`{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2`) or the `BTHLE` node for Bluetooth LE, the connection state from the device node. The device kind comes from the Class of Device, BLE appearance or name.
+- **Quest:** The app uses the existing `adb.exe` (device events via `adb track-devices`) and reads the battery via `dumpsys battery`. The remaining charge time is measured from the change of the "charge counter" (otherwise estimated from the charger data), combined with a CC/CV model (full rate up to 85 %, half rate after that).
+  When plugged in via USB: read the Wi-Fi IP → `tcpip 5555` → `connect` → notification "cable can be unplugged". If the Wi-Fi connection drops, the app reconnects with backoff. After the Quest reboots, USB is needed once.
+- **Taskbar guard:** Explorer drops "always on top" from the taskbar when it thinks a fullscreen app is running. Invisible fullscreen overlays or a timing bug when restoring windows trigger this by mistake. The guard checks on every foreground change and every 2 s. If no real fullscreen app is running, it first lets Explorer recalculate (approach from [RudeWindowFixer](https://github.com/dechamps/RudeWindowFixer)) and otherwise forces it via `SetWindowPos`. Every correction is logged together with the likely culprit.
 
-- **Widgets:** Jedes Widget ist ein eigenes kleines Fenster, das Deskband11Lib als Kindfenster in die Taskbar hängt. Nach einem Explorer-Neustart oder DPI-Wechsel werden alle neu angehängt. Popups sind eigene randlose Fenster, weil XAML-Flyouts im beschnittenen Taskbar-Fenster abgeschnitten würden.
-- **Spotify:** Windows-Medien-API (Global System Media Transport Controls), kein Spotify-Login nötig.
-- **Kopfhörer:** Geräte-Eigenschaften über cfgmgr32. Den Akku liefert der „Hands-Free AG“-Knoten (`{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2`), die Verbindung kommt vom Geräteknoten. Ein Verbindungswechsel wird per WinRT-Event sofort erkannt.
-- **Quest:** Die App nutzt direkt die vorhandene `adb.exe` (Geräte-Events über `adb track-devices`) und liest den Akku per `dumpsys battery`. Die Restzeit stammt aus dem früheren Java-Tool `ChargeTimer`: Die Laderate wird über die Änderung des „Charge counter“ gemessen (sonst aus den Netzteildaten geschätzt), dazu das CC/CV-Modell (bis 85 % volle Rate, danach halbe).
-  Beim Anstecken per USB: WLAN-IP lesen → `tcpip 5555` → `connect` → Benachrichtigung „Kabel kann ab“. Bricht die WLAN-Verbindung ab, verbindet sich die App mit Backoff neu. Nach einem Neustart der Quest muss einmal USB dran.
-- **Taskbar-Wächter:** Explorer nimmt der Taskbar „immer im Vordergrund“, wenn er eine Vollbild-App vermutet. Unsichtbare Vollbild-Overlays oder ein Timing-Fehler beim Wiederherstellen von Fenstern lösen das fälschlich aus. Der Wächter prüft bei jedem Fensterwechsel und alle 2 s. Läuft keine echte Vollbild-App, lässt er Explorer zuerst neu rechnen (Ansatz von [RudeWindowFixer](https://github.com/dechamps/RudeWindowFixer)) und erzwingt es sonst per `SetWindowPos`. Jede Korrektur landet mit dem vermutlichen Verursacher im Log.
+## Files
 
-## Dateien
-
-| Was | Wo |
+| What | Where |
 |---|---|
-| Einstellungen | `%AppData%\TaskbarTools\settings.json` |
-| Logs (14 Tage) | `%LocalAppData%\TaskbarTools\logs` |
+| Settings | `%AppData%\TaskbarTools\settings.json` |
+| Logs (14 days) | `%LocalAppData%\TaskbarTools\logs` |
 | Installation (`-Install`) | `%LocalAppData%\Programs\TaskbarTools` |
 
-Der ursprüngliche Plan und die Recherche stehen in [PLAN.md](PLAN.md).
+The original plan and research notes (German) are in [PLAN.md](PLAN.md).
+
+## License
+
+[MIT](LICENSE). Uses [Deskband11Lib](https://github.com/airtaxi/Deskband11Lib), [WinUIEx](https://github.com/dotMorten/WinUIEx) and the [Windows App SDK](https://github.com/microsoft/WindowsAppSDK), all MIT licensed.

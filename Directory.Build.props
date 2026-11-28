@@ -6,7 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Platforms>x64;ARM64</Platforms>
-    <Authors>xcrafttm</Authors>
+    <Authors>XCraftTM</Authors>
+    <Copyright>Copyright (c) 2026 XCraftTM</Copyright>
+    <RepositoryUrl>https://github.com/XCraftTM/TaskbarTools</RepositoryUrl>
     <Version>1.0.0</Version>
   </PropertyGroup>
 </Project>
