@@ -61,6 +61,7 @@ public sealed partial class QuestDetailView : UserControl
         ChargingIcon.Visibility = charging ? Visibility.Visible : Visibility.Collapsed;
         EtaText.Text = battery is null ? string.Empty
             : !charging ? "lädt nicht"
+            : battery.Level >= 100 ? "voll geladen"
             : battery.TimeToFull is { } eta ? $"voll in ~{QuestFormat.Duration(eta)} (gegen {DateTime.Now.Add(eta):HH:mm})"
             : "Restzeit wird berechnet …";
 

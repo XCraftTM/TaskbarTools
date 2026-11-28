@@ -33,7 +33,9 @@ dotnet test --project tests/TaskbarTools.Core.Tests/TaskbarTools.Core.Tests.cspr
 .\scripts\publish.ps1 -Install -NoAutostart
 ```
 
-Autostart lässt sich jederzeit in den Einstellungen umschalten („Mit Windows starten“). Ob er aktiv ist, steht beim Start im Log. Einstellungen öffnen: Tray-Icon → „Einstellungen …“ oder die exe ein zweites Mal starten.
+Autostart lässt sich jederzeit in den Einstellungen umschalten („Mit Windows starten“). Ob er aktiv ist, steht beim Start im Log.
+
+> **Hinweis zu Terminals aus MSIX-Apps:** Ein Prozess, der aus einer paketierten App heraus startet (Store-Terminal, Claude Desktop, …), sieht ein virtualisiertes `AppData` und `HKCU`. Deshalb startet `publish.ps1 -Install` TaskbarTools über die Aufgabenplanung, und TaskbarTools trägt seinen Autostart selbst ein (`--enable-autostart`). Startest du die exe von Hand, dann per Doppelklick im Explorer und nicht aus so einem Terminal. Einstellungen öffnen: Tray-Icon → „Einstellungen …“ oder die exe ein zweites Mal starten.
 
 ## Wie es funktioniert
 

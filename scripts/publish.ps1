@@ -1,12 +1,12 @@
-<#
+﻿<#
 .SYNOPSIS
     Baut TaskbarTools als Release und installiert es optional.
 
 .DESCRIPTION
     Erstellt einen eigenständigen Ordner (kein .NET oder Windows App SDK auf dem Zielrechner nötig)
     unter publish\<Runtime>. Mit -Install wird er nach %LOCALAPPDATA%\Programs\TaskbarTools kopiert
-    (laufende Instanz wird vorher beendet), als Autostart eingetragen (außer mit -NoAutostart)
-    und von dort gestartet.
+    (laufende Instanz wird vorher beendet) und über die Aufgabenplanung gestartet; TaskbarTools trägt
+    sich dabei selbst als Autostart ein (außer mit -NoAutostart).
 
 .EXAMPLE
     .\scripts\publish.ps1
@@ -51,12 +51,31 @@ robocopy $output $InstallDir /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "Kopieren ist fehlgeschlagen (robocopy $LASTEXITCODE)." }
 
 $exe = Join-Path $InstallDir "TaskbarTools.exe"
-if (-not $NoAutostart) {
-    # Gleicher Eintrag wie der Schalter "Mit Windows starten" in den Einstellungen.
-    Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "TaskbarTools" -Value "`"$exe`""
-    Write-Host "Autostart eingetragen."
+$arguments = if ($NoAutostart) { "" } else { "--enable-autostart" }
+
+# Über die Aufgabenplanung starten statt als Kind dieses Skripts:
+# Läuft das Skript in einem Terminal, das zu einer MSIX-App gehört (Store-Terminal, Claude, …), würde TaskbarTools
+# deren virtualisiertes AppData und HKCU erben. Dann fände der Explorer die Logs nicht, Spotify startete nicht,
+# und der Autostart-Eintrag läge in einer Registry, die Windows beim Anmelden nicht sieht.
+$taskName = "TaskbarTools-Start-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
+$action = New-ScheduledTaskAction -Execute $exe -Argument $arguments
+$principal = New-ScheduledTaskPrincipal -UserId ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
+$started = $false
+try {
+    Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Force | Out-Null
+    Start-ScheduledTask -TaskName $taskName
+    Start-Sleep -Seconds 2
+    $started = $true
 }
-Start-Process $exe
+catch {
+    Write-Warning "Start über die Aufgabenplanung fehlgeschlagen ($($_.Exception.Message)) - starte direkt."
+}
+finally {
+    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+}
+if (-not $started) { Start-Process $exe -ArgumentList $arguments }
+
+if (-not $NoAutostart) { Write-Host "Autostart wird von TaskbarTools selbst eingetragen." }
 Write-Host "Installiert und gestartet: $exe"
 # robocopy meldet 1 = "Dateien kopiert"; das ist Erfolg.
 exit 0

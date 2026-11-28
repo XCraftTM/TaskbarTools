@@ -31,8 +31,6 @@ public sealed class QuestWidget : ITaskbarWidget
 
     public double PreferredWidth => 92;
 
-    public ushort Order => 30;
-
     public bool IsVisible => _isVisible;
 
     public event EventHandler? VisibilityChanged;

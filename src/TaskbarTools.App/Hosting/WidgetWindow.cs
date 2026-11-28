@@ -28,11 +28,11 @@ public sealed class WidgetWindow : Window
     private readonly Grid _root;
     private readonly Border _hoverLayer;
 
-    public WidgetWindow(ITaskbarWidget widget, FrameworkElement view, ElementTheme theme)
+    public WidgetWindow(ITaskbarWidget widget, FrameworkElement view, ElementTheme theme, TaskbarContentHostOptions options, int monitor)
     {
         Widget = widget;
         View = view;
-        Title = $"TaskbarTools – {widget.DisplayName}";
+        Title = $"TaskbarTools – {widget.DisplayName} (Monitor {monitor})";
         SystemBackdrop = new TransparentTintBackdrop();
 
         _hoverLayer = new Border { Margin = new Thickness(1, 4, 1, 4), CornerRadius = new CornerRadius(4) };
@@ -49,13 +49,7 @@ public sealed class WidgetWindow : Window
         _root.RightTapped += OnRightTapped;
         Content = _root;
 
-        Host = new TaskbarContentHost(this, _root, new TaskbarContentHostOptions
-        {
-            PreferredWidth = widget.PreferredWidth,
-            PreferredHeight = 48,
-            Placement = TaskbarContentPlacement.Auto,
-            ManualSlotPriority = widget.Order,
-        });
+        Host = new TaskbarContentHost(this, _root, options);
         Host.TaskbarEdgeChanged += OnTaskbarEdgeChanged;
         Closed += (_, _) => Host.Dispose();
     }

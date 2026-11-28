@@ -18,8 +18,6 @@ public sealed class SpotifyWidget : ITaskbarWidget
 
     public double PreferredWidth => 300;
 
-    public ushort Order => 10;
-
     public bool IsVisible => true;
 
     public event EventHandler? VisibilityChanged { add { } remove { } }

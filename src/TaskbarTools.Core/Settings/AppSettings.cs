@@ -30,9 +30,43 @@ public sealed class AppSettings
 
     /// <summary>Ausgeschaltete Widgets (Ids wie "spotify", "headset", "quest").</summary>
     public List<string> DisabledWidgets { get; set; } = [];
+
+    /// <summary>Reihenfolge der Widgets von links nach rechts (Ids). Fehlende Widgets kommen ans Ende.</summary>
+    public List<string> WidgetOrder { get; set; } = [];
+
+    /// <summary>Platzierung und Monitore pro Widget-Id. Fehlende Einträge = Standardwerte.</summary>
+    public Dictionary<string, WidgetLayoutSettings> WidgetLayouts { get; set; } = [];
 }
 
-[JsonSourceGenerationOptions(WriteIndented = true)]
+/// <summary>Wo in der Taskbar ein Widget sitzt.</summary>
+public enum WidgetPlacement
+{
+    /// <summary>Ganz links in der Taskbar.</summary>
+    Left,
+
+    /// <summary>Links, direkt neben dem Startknopf (bei zentrierter Taskbar).</summary>
+    NextToStart,
+
+    /// <summary>Rechts, direkt links vom Infobereich (Tray). Rechts vom Tray ist kein Platz.</summary>
+    NextToTray,
+}
+
+/// <summary>Auf welchen Monitoren ein Widget erscheint.</summary>
+public enum WidgetMonitors
+{
+    All,
+    PrimaryOnly,
+    SecondaryOnly,
+}
+
+public sealed class WidgetLayoutSettings
+{
+    public WidgetPlacement Placement { get; set; } = WidgetPlacement.Left;
+
+    public WidgetMonitors Monitors { get; set; } = WidgetMonitors.All;
+}
+
+[JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(AppSettings))]
 internal sealed partial class AppSettingsJsonContext : JsonSerializerContext;
 

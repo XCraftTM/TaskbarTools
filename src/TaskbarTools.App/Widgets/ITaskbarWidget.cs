@@ -21,9 +21,6 @@ public interface ITaskbarWidget : IDisposable
     /// <summary>Breite in der Taskbar (DIP).</summary>
     double PreferredWidth { get; }
 
-    /// <summary>Reihenfolge innerhalb gleicher Platzierung, kleiner = weiter vorne.</summary>
-    ushort Order { get; }
-
     /// <summary>Ob das Widget gerade angezeigt werden soll (z. B. Quest nur, wenn bekannt).</summary>
     bool IsVisible { get; }
 

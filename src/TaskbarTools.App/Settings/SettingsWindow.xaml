@@ -54,9 +54,11 @@
 
                 <!--  Widgets  -->
                 <TextBlock Style="{StaticResource SectionHeader}" Text="Widgets in der Taskbar" />
-                <Border Style="{StaticResource Card}">
-                    <StackPanel x:Name="WidgetTogglePanel" Spacing="4" />
-                </Border>
+                <TextBlock
+                    Margin="2,0,0,8"
+                    Style="{StaticResource Description}"
+                    Text="Reihenfolge von links nach rechts. Rechts vom Infobereich (Uhr) ist in Windows kein Platz – „Neben dem Infobereich“ setzt das Widget direkt links davon." />
+                <StackPanel x:Name="WidgetRowsPanel" Spacing="4" />
 
                 <!--  Kopfhörer  -->
                 <TextBlock Style="{StaticResource SectionHeader}" Text="Kopfhörer" />

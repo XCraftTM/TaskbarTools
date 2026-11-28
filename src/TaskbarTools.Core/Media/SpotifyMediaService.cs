@@ -63,17 +63,57 @@ public sealed class SpotifyMediaService : IDisposable
         return RunCommandAsync(s => s.TryChangeAutoRepeatModeAsync((Windows.Media.MediaPlaybackAutoRepeatMode)next).AsTask(), "Wiederholen");
     }
 
-    /// <summary>Startet Spotify bzw. holt es nach vorne (über das spotify:-Protokoll).</summary>
+    /// <summary>
+    /// Startet Spotify bzw. holt das laufende Fenster nach vorne.
+    /// Ein nacktes "spotify:" reicht dafür nicht: Läuft Spotify nicht, beendet sich der Protokoll-Aufruf ohne Fenster.
+    /// Darum wird direkt die Spotify.exe gestartet (Pfad aus der Protokoll-Registrierung, sonst Standardpfade).
+    /// </summary>
     public static void LaunchSpotify()
     {
         try
         {
-            Process.Start(new ProcessStartInfo("spotify:") { UseShellExecute = true });
+            var exe = FindSpotifyExecutable();
+            if (exe is not null)
+            {
+                Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
+                Log.Info($"Spotify gestartet: {exe}");
+                return;
+            }
+
+            // Microsoft-Store-Version ohne App-Ausführungsalias.
+            Process.Start(new ProcessStartInfo("explorer.exe", @"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify") { UseShellExecute = true });
+            Log.Info("Spotify über den Store-App-Eintrag gestartet.");
         }
         catch (Exception ex)
         {
             Log.Warn("Spotify konnte nicht gestartet werden", ex);
         }
+    }
+
+    private static string? FindSpotifyExecutable()
+    {
+        // 1. Protokoll-Handler: "C:\…\Spotify.exe" --protocol-uri="%1"
+        try
+        {
+            using var key = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(@"spotify\shell\open\command");
+            if (key?.GetValue(null) is string command)
+            {
+                var exe = command.StartsWith('"') ? command[1..command.IndexOf('"', 1)] : command.Split(' ')[0];
+                if (File.Exists(exe)) return exe;
+            }
+        }
+        catch
+        {
+            // weiter mit Standardpfaden
+        }
+
+        // 2. Desktop-Installer bzw. App-Ausführungsalias der Store-Version.
+        string[] candidates =
+        [
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Spotify", "Spotify.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "Spotify.exe"),
+        ];
+        return candidates.FirstOrDefault(File.Exists);
     }
 
     private async Task RunCommandAsync(Func<GsmtcSession, Task<bool>> command, string name)

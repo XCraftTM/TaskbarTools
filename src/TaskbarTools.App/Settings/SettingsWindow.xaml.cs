@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TaskbarTools.App.Hosting;
 using TaskbarTools.App.Widgets.Headset;
@@ -34,7 +35,7 @@ public sealed partial class SettingsWindow : Window
         // Titelleiste im selben Hell/Dunkel-Modus wie der Inhalt.
         AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-        this.SetWindowSize(640, 820);
+        this.SetWindowSize(780, 860);
         this.CenterOnScreen();
 
         Load();
@@ -55,20 +56,7 @@ public sealed partial class SettingsWindow : Window
                 : "Startet TaskbarTools beim Anmelden (ohne Admin-Rechte).";
 
             // Widgets
-            WidgetTogglePanel.Children.Clear();
-            foreach (var widget in _context.Widgets.Widgets)
-            {
-                var toggle = new ToggleSwitch
-                {
-                    Header = null,
-                    OnContent = widget.DisplayName,
-                    OffContent = widget.DisplayName,
-                    IsOn = !Settings.DisabledWidgets.Contains(widget.Id),
-                    Tag = widget.Id,
-                };
-                toggle.Toggled += OnWidgetToggled;
-                WidgetTogglePanel.Children.Add(toggle);
-            }
+            BuildWidgetRows();
 
             // Kopfhörer
             HeadsetCombo.Items.Clear();
@@ -118,16 +106,119 @@ public sealed partial class SettingsWindow : Window
         Load();
     }
 
-    private void OnWidgetToggled(object sender, RoutedEventArgs e)
+    private static readonly (WidgetPlacement Value, string Label)[] PlacementChoices =
+    [
+        (WidgetPlacement.Left, "Ganz links"),
+        (WidgetPlacement.NextToStart, "Neben dem Startknopf"),
+        (WidgetPlacement.NextToTray, "Neben dem Infobereich"),
+    ];
+
+    private static readonly (WidgetMonitors Value, string Label)[] MonitorChoices =
+    [
+        (WidgetMonitors.All, "Alle Monitore"),
+        (WidgetMonitors.PrimaryOnly, "Nur Hauptmonitor"),
+        (WidgetMonitors.SecondaryOnly, "Nur Nebenmonitore"),
+    ];
+
+    /// <summary>Eine Karte pro Widget: an/aus, nach links/rechts, Platzierung, Monitore.</summary>
+    private void BuildWidgetRows()
     {
-        if (_loading || sender is not ToggleSwitch { Tag: string id } toggle) return;
-        _context.Store.Update(s =>
+        var manager = _context.Widgets;
+        WidgetRowsPanel.Children.Clear();
+
+        foreach (var widget in manager.Widgets)
         {
-            s.DisabledWidgets.Remove(id);
-            if (!toggle.IsOn) s.DisabledWidgets.Add(id);
+            var layout = manager.GetLayout(widget);
+
+            var enabled = new ToggleSwitch { IsOn = manager.IsEnabled(widget), MinWidth = 0, OnContent = string.Empty, OffContent = string.Empty };
+            AutomationProperties.SetName(enabled, $"{widget.DisplayName} anzeigen");
+            enabled.Toggled += async (_, _) =>
+            {
+                if (_loading) return;
+                await manager.SetEnabledAsync(widget, enabled.IsOn);
+                RefreshWidgetRowsLater();
+            };
+
+            var left = IconButton("", $"{widget.DisplayName} nach links", manager.CanMove(widget, -1), async () => await manager.MoveAsync(widget, -1));
+            var right = IconButton("", $"{widget.DisplayName} nach rechts", manager.CanMove(widget, +1), async () => await manager.MoveAsync(widget, +1));
+
+            var placement = Choice(PlacementChoices, layout.Placement, $"Platzierung {widget.DisplayName}", async value => await manager.SetPlacementAsync(widget, value));
+            var monitors = Choice(MonitorChoices, layout.Monitors, $"Monitore {widget.DisplayName}", async value => await manager.SetMonitorsAsync(widget, value));
+
+            var name = new TextBlock { Text = widget.DisplayName, VerticalAlignment = VerticalAlignment.Center };
+
+            var grid = new Grid { ColumnSpacing = 8 };
+            foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto, GridLength.Auto, GridLength.Auto })
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+            }
+            Place(grid, enabled, 0);
+            Place(grid, name, 1);
+            Place(grid, left, 2);
+            Place(grid, right, 3);
+            Place(grid, placement, 4);
+            Place(grid, monitors, 5);
+
+            WidgetRowsPanel.Children.Add(new Border { Style = (Style)Root.Resources["Card"], Child = grid });
+        }
+
+        var monitorCount = manager.MonitorCount;
+        WidgetRowsPanel.Children.Add(new TextBlock
+        {
+            Text = $"{monitorCount} Taskbar{(monitorCount == 1 ? string.Empty : "s")} erkannt. Änderungen an Reihenfolge, Platzierung und Monitoren bauen die Widgets kurz neu auf.",
+            Style = (Style)Root.Resources["Description"],
+            Margin = new Thickness(2, 4, 0, 0),
         });
-        _ = _context.Widgets.ApplyEnabledAsync();
     }
+
+    private Button IconButton(string glyph, string name, bool isEnabled, Func<Task> onClick)
+    {
+        var button = new Button
+        {
+            Content = new FontIcon { Glyph = glyph, FontSize = 12 },
+            Width = 32,
+            Height = 32,
+            Padding = new Thickness(0),
+            IsEnabled = isEnabled,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetName(button, name);
+        ToolTipService.SetToolTip(button, name);
+        button.Click += async (_, _) =>
+        {
+            await onClick();
+            BuildWidgetRows();
+        };
+        return button;
+    }
+
+    private ComboBox Choice<T>((T Value, string Label)[] choices, T current, string name, Func<T, Task> onChanged) where T : struct, Enum
+    {
+        var combo = new ComboBox { MinWidth = 170, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(combo, name);
+        foreach (var (value, label) in choices)
+        {
+            var item = new ComboBoxItem { Content = label, Tag = value };
+            combo.Items.Add(item);
+            if (EqualityComparer<T>.Default.Equals(value, current)) combo.SelectedItem = item;
+        }
+        combo.SelectionChanged += async (_, _) =>
+        {
+            if (_loading || combo.SelectedItem is not ComboBoxItem { Tag: T value }) return;
+            await onChanged(value);
+            BuildWidgetRows();
+        };
+        return combo;
+    }
+
+    private static void Place(Grid grid, FrameworkElement element, int column)
+    {
+        Grid.SetColumn(element, column);
+        grid.Children.Add(element);
+    }
+
+    /// <summary>Pfeile neu bewerten (an/aus ändert, wer Nachbarn hat), ohne den gerade bedienten Schalter zu zerstören.</summary>
+    private void RefreshWidgetRowsLater() => DispatcherQueue.TryEnqueue(BuildWidgetRows);
 
     private void OnHeadsetSelectionChanged(object sender, SelectionChangedEventArgs e)
     {

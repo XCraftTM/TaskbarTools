@@ -55,6 +55,7 @@ public sealed partial class QuestCompactView : UserControl, IOrientationAware
         ChargingIcon.Visibility = charging ? Visibility.Visible : Visibility.Collapsed;
         SubText.Text = state.IsUnauthorized ? "Erlauben?"
             : state.Wireless == WirelessAdbStatus.Working ? "WLAN …"
+            : charging && battery!.Level >= 100 ? "voll"
             : charging && battery!.TimeToFull is { } eta ? QuestFormat.Duration(eta)
             : charging ? "lädt"
             : QuestFormat.Connection(state);
@@ -72,7 +73,8 @@ public sealed partial class QuestCompactView : UserControl, IOrientationAware
         var lines = new List<string> { $"{state.Model} · {QuestFormat.Connection(state)}" };
         if (state.Battery is { } battery)
         {
-            lines.Add(battery.IsCharging && battery.TimeToFull is { } eta
+            lines.Add(battery.IsCharging && battery.Level >= 100 ? "Akku 100 % · voll geladen"
+                : battery.IsCharging && battery.TimeToFull is { } eta
                 ? $"Akku {battery.Level} % · voll in ~{QuestFormat.Duration(eta)}"
                 : $"Akku {battery.Level} %");
         }

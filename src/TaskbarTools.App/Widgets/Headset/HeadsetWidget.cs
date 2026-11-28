@@ -27,8 +27,6 @@ public sealed class HeadsetWidget : ITaskbarWidget
 
     public double PreferredWidth => 84;
 
-    public ushort Order => 20;
-
     public bool IsVisible => _isVisible;
 
     public event EventHandler? VisibilityChanged;

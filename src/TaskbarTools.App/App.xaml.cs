@@ -56,6 +56,14 @@ public partial class App : Application
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        // "--enable-autostart": vom Installationsskript genutzt. Der Eintrag muss von TaskbarTools selbst kommen,
+        // denn ein Skript, das aus einer MSIX-App heraus läuft (z. B. einem Terminal in einer Store-App),
+        // schreibt HKCU in eine virtuelle Registry, die Windows beim Anmelden nicht sieht.
+        if (Environment.GetCommandLineArgs().Contains("--enable-autostart", StringComparer.OrdinalIgnoreCase) && Environment.ProcessPath is { } selfPath)
+        {
+            Autostart.Enable(selfPath);
+        }
+
         _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var createdNew);
         if (!createdNew)
         {
@@ -83,7 +91,7 @@ public partial class App : Application
         _taskbarGuard = new TaskbarZOrderGuard(() => _settings.Current.TaskbarFixExcludedProcesses);
         if (_settings.Current.TaskbarFixEnabled) _taskbarGuard.Start();
 
-        _widgetManager = new WidgetManager(CreateWidgets(), widget => !_settings.Current.DisabledWidgets.Contains(widget.Id));
+        _widgetManager = new WidgetManager(CreateWidgets(), _settings, ShowSettings);
         var startWidgets = _widgetManager.StartAsync();
         await StartAdbAsync();
         await startWidgets;

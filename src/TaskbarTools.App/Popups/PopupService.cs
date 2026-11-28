@@ -25,9 +25,8 @@ public sealed class PopupService
     public void ToggleDetails(ITaskbarWidget widget, nint widgetHwnd, TaskbarEdge edge, ElementTheme theme) =>
         Toggle($"{widget.Id}:details", widget.CreateDetailView, widgetHwnd, edge, theme, anchor: null);
 
-    public void ToggleMenu(ITaskbarWidget widget, nint widgetHwnd, TaskbarEdge edge, ElementTheme theme, PointInt32 anchor)
+    public void ToggleMenu(ITaskbarWidget widget, IReadOnlyList<WidgetAction> actions, nint widgetHwnd, TaskbarEdge edge, ElementTheme theme, PointInt32 anchor)
     {
-        var actions = widget.GetActions();
         if (actions.Count == 0) return;
         Toggle($"{widget.Id}:menu", () => new ActionMenuView(actions, OnActionInvoked), widgetHwnd, edge, theme, anchor);
     }
