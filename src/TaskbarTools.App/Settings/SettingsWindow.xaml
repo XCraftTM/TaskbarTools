@@ -54,14 +54,6 @@
 
                 <!--  Widgets  -->
                 <TextBlock Style="{StaticResource SectionHeader}" Text="Widgets in der Taskbar" />
-                <TextBlock
-                    Margin="2,0,0,8"
-                    Style="{StaticResource Description}"
-                    Text="Reihenfolge von links nach rechts. Rechts vom Infobereich (Uhr) ist in Windows kein Platz – „Neben dem Infobereich“ setzt das Widget direkt links davon." />
-                <StackPanel x:Name="WidgetRowsPanel" Spacing="4" />
-
-                <!--  Kopfhörer  -->
-                <TextBlock Style="{StaticResource SectionHeader}" Text="Kopfhörer" />
                 <Border Style="{StaticResource Card}">
                     <Grid ColumnSpacing="16">
                         <Grid.ColumnDefinitions>
@@ -69,15 +61,21 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="Gerät" />
-                            <TextBlock Style="{StaticResource Description}" Text="Automatisch nimmt den verbundenen Kopfhörer. Angezeigt werden gekoppelte Geräte, die einen Akkustand melden." />
+                            <TextBlock Text="Widget-Editor" />
+                            <TextBlock
+                                x:Name="WidgetSummaryText"
+                                Style="{StaticResource Description}" />
+                            <TextBlock
+                                Margin="0,4,0,0"
+                                Style="{StaticResource Description}"
+                                Text="Widgets hinzufügen, entfernen und per Drag &amp; Drop anordnen – Geräte-Akkus, Schnellschalter, Spotify, Quest." />
                         </StackPanel>
-                        <ComboBox
-                            x:Name="HeadsetCombo"
+                        <Button
                             Grid.Column="1"
-                            MinWidth="220"
                             VerticalAlignment="Center"
-                            SelectionChanged="OnHeadsetSelectionChanged" />
+                            Click="OnOpenEditorClick"
+                            Content="Editor öffnen"
+                            Style="{StaticResource AccentButtonStyle}" />
                     </Grid>
                 </Border>
 

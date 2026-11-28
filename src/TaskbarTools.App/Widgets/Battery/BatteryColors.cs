@@ -1,6 +1,6 @@
 using Windows.UI;
 
-namespace TaskbarTools.App.Widgets.Headset;
+namespace TaskbarTools.App.Widgets.Battery;
 
 /// <summary>Warnfarben für Akkustände (Werte von SystemFillColorCritical/Caution aus WinUI).</summary>
 internal static class BatteryColors

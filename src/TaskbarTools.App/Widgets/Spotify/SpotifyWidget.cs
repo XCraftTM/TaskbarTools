@@ -1,18 +1,16 @@
 using Microsoft.UI.Xaml;
-using TaskbarTools.Core.Diagnostics;
 using TaskbarTools.Core.Media;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace TaskbarTools.App.Widgets.Spotify;
 
 /// <summary>Spotify: Cover, Titel/Interpret, Zurück / Play-Pause / Weiter.</summary>
-public sealed class SpotifyWidget : ITaskbarWidget
+/// <remarks>Der Dienst gehört der App und wird von allen Spotify-Widgets geteilt.</remarks>
+public sealed class SpotifyWidget(string id, SpotifyMediaService service) : ITaskbarWidget
 {
-    private readonly SpotifyMediaService _service = new();
+    private readonly SpotifyMediaService _service = service;
 
-    public SpotifyWidget() => _ = StartAsync();
-
-    public string Id => "spotify";
+    public string Id => id;
 
     public string DisplayName => "Spotify";
 
@@ -53,17 +51,5 @@ public sealed class SpotifyWidget : ITaskbarWidget
         Clipboard.Flush();
     }
 
-    private async Task StartAsync()
-    {
-        try
-        {
-            await _service.StartAsync();
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Spotify-Dienst konnte nicht gestartet werden", ex);
-        }
-    }
-
-    public void Dispose() => _service.Dispose();
+    public void Dispose() { }
 }

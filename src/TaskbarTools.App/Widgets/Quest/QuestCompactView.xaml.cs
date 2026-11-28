@@ -1,7 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using TaskbarTools.App.Widgets.Headset;
+using TaskbarTools.App.Widgets.Battery;
 using TaskbarTools.Core.Quest;
 
 namespace TaskbarTools.App.Widgets.Quest;

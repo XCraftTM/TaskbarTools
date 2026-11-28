@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
-using TaskbarTools.Core.Adb;
 using TaskbarTools.Core.Diagnostics;
 using TaskbarTools.Core.Quest;
 using TaskbarTools.Core.Settings;
@@ -9,23 +8,25 @@ using Windows.ApplicationModel.DataTransfer;
 namespace TaskbarTools.App.Widgets.Quest;
 
 /// <summary>Meta Quest: Akku, Restladezeit, automatisches Wireless ADB. Nur sichtbar, solange die Quest verbunden ist.</summary>
+/// <remarks>Der <see cref="QuestService"/> gehört der App und läuft auch ohne Widget weiter (Wireless ADB).</remarks>
 public sealed class QuestWidget : ITaskbarWidget
 {
     private readonly SettingsStore _settings;
-    private readonly AdbClient _adb;
+    private readonly string _id;
     private bool _isVisible;
 
-    public QuestWidget(AdbClient adb, SettingsStore settings)
+    public QuestWidget(string id, QuestService service, SettingsStore settings)
     {
-        _adb = adb;
+        _id = id;
         _settings = settings;
-        Service = new QuestService(adb, settings);
+        Service = service;
         Service.StateChanged += OnStateChanged;
+        _isVisible = ShouldBeVisible(Service.State);
     }
 
     public QuestService Service { get; }
 
-    public string Id => "quest";
+    public string Id => _id;
 
     public string DisplayName => "Quest";
 
@@ -34,8 +35,6 @@ public sealed class QuestWidget : ITaskbarWidget
     public bool IsVisible => _isVisible;
 
     public event EventHandler? VisibilityChanged;
-
-    public void Start() => Service.Start();
 
     public FrameworkElement CreateCompactView() => new QuestCompactView(Service);
 
@@ -73,7 +72,7 @@ public sealed class QuestWidget : ITaskbarWidget
             psi.ArgumentList.Add("-s");
             psi.ArgumentList.Add(serial);
             // scrcpy soll dieselbe adb.exe benutzen, sonst kollidieren die Server-Versionen.
-            psi.Environment["ADB"] = _adb.AdbPath;
+            psi.Environment["ADB"] = Service.AdbPath;
             Process.Start(psi);
         }
         catch (Exception ex)
@@ -105,18 +104,16 @@ public sealed class QuestWidget : ITaskbarWidget
         Clipboard.Flush();
     }
 
+    private static bool ShouldBeVisible(QuestState state) =>
+        state.IsConnected || state.IsUnauthorized || state.Wireless == WirelessAdbStatus.Working;
+
     private void OnStateChanged(object? sender, EventArgs e)
     {
-        var state = Service.State;
-        var visible = state.IsConnected || state.IsUnauthorized || state.Wireless == WirelessAdbStatus.Working;
+        var visible = ShouldBeVisible(Service.State);
         if (visible == _isVisible) return;
         _isVisible = visible;
         VisibilityChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public void Dispose()
-    {
-        Service.StateChanged -= OnStateChanged;
-        Service.Dispose();
-    }
+    public void Dispose() => Service.StateChanged -= OnStateChanged;
 }

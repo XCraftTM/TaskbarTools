@@ -106,6 +106,9 @@ public sealed partial class QuestService : IDisposable
 
     public QuestState State { get; private set; } = QuestState.None;
 
+    /// <summary>Verwendete adb.exe (z. B. für scrcpy).</summary>
+    public string AdbPath => _adb.AdbPath;
+
     /// <summary>Wird auf einem Hintergrund-Thread ausgelöst.</summary>
     public event EventHandler? StateChanged;
 

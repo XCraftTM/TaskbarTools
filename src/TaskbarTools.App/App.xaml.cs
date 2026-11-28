@@ -1,18 +1,19 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using TaskbarTools.App.Editor;
 using TaskbarTools.App.Hosting;
 using TaskbarTools.App.Settings;
 using TaskbarTools.App.Tray;
 using TaskbarTools.App.Widgets;
-using TaskbarTools.App.Widgets.Headset;
-using TaskbarTools.App.Widgets.Quest;
-using TaskbarTools.App.Widgets.Spotify;
 using TaskbarTools.Core;
 using TaskbarTools.Core.Adb;
+using TaskbarTools.Core.Bluetooth;
 using TaskbarTools.Core.Diagnostics;
+using TaskbarTools.Core.Media;
 using TaskbarTools.Core.Quest;
 using TaskbarTools.Core.Settings;
 using TaskbarTools.Core.Taskbar;
+using TaskbarTools.Core.Toggles;
 
 namespace TaskbarTools.App;
 
@@ -26,11 +27,11 @@ public partial class App : Application
     private EventWaitHandle? _showSettingsEvent;
     private TrayIcon? _trayIcon;
     private WidgetManager? _widgetManager;
-    private HeadsetWidget? _headsetWidget;
-    private QuestWidget? _questWidget;
+    private WidgetServices? _services;
     private AdbClient? _adb;
     private TaskbarZOrderGuard? _taskbarGuard;
     private SettingsWindow? _settingsWindow;
+    private WidgetEditorWindow? _editorWindow;
     private DispatcherQueue _dispatcher = null!;
 
     public App()
@@ -56,10 +57,19 @@ public partial class App : Application
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        var arguments = Environment.GetCommandLineArgs();
+
+        // Mit Admin-Rechten gestartet, nur um Windows Update zu pausieren/fortzusetzen (Schnellschalter).
+        if (arguments.Contains(WindowsUpdatePause.PauseArgument) || arguments.Contains(WindowsUpdatePause.ResumeArgument))
+        {
+            Environment.Exit(WindowsUpdatePause.Apply(pause: arguments.Contains(WindowsUpdatePause.PauseArgument)));
+            return;
+        }
+
         // "--enable-autostart": vom Installationsskript genutzt. Der Eintrag muss von TaskbarTools selbst kommen,
         // denn ein Skript, das aus einer MSIX-App heraus läuft (z. B. einem Terminal in einer Store-App),
         // schreibt HKCU in eine virtuelle Registry, die Windows beim Anmelden nicht sieht.
-        if (Environment.GetCommandLineArgs().Contains("--enable-autostart", StringComparer.OrdinalIgnoreCase) && Environment.ProcessPath is { } selfPath)
+        if (arguments.Contains("--enable-autostart", StringComparer.OrdinalIgnoreCase) && Environment.ProcessPath is { } selfPath)
         {
             Autostart.Enable(selfPath);
         }
@@ -91,17 +101,17 @@ public partial class App : Application
         _taskbarGuard = new TaskbarZOrderGuard(() => _settings.Current.TaskbarFixExcludedProcesses);
         if (_settings.Current.TaskbarFixEnabled) _taskbarGuard.Start();
 
-        _widgetManager = new WidgetManager(CreateWidgets(), _settings, ShowSettings);
+        _services = CreateServices();
+        _widgetManager = new WidgetManager(_services, ShowSettings, ShowEditor);
         var startWidgets = _widgetManager.StartAsync();
-        await StartAdbAsync();
+        await StartBackgroundServicesAsync();
         await startWidgets;
     }
 
-    private List<ITaskbarWidget> CreateWidgets()
+    /// <summary>Gemeinsame Dienste für alle Widgets (gehören der App, nicht den Widgets).</summary>
+    private WidgetServices CreateServices()
     {
-        _headsetWidget = new HeadsetWidget(_settings);
-        var widgets = new List<ITaskbarWidget> { new SpotifyWidget(), _headsetWidget };
-
+        QuestService? quest = null;
         var adbPath = AdbLocator.Find(_settings.Current.AdbPath);
         if (adbPath is null)
         {
@@ -111,21 +121,30 @@ public partial class App : Application
         {
             Log.Info($"adb: {adbPath}");
             _adb = new AdbClient(adbPath);
-            _questWidget = new QuestWidget(_adb, _settings);
-            _questWidget.Service.WirelessReady += OnQuestWirelessReady;
-            widgets.Add(_questWidget);
+            quest = new QuestService(_adb, _settings);
+            quest.WirelessReady += OnQuestWirelessReady;
         }
 
-        return widgets;
+        return new WidgetServices(_settings, new SpotifyMediaService(), new BluetoothBatteryMonitor(), new QuickToggleService(), quest);
     }
 
-    private async Task StartAdbAsync()
+    private async Task StartBackgroundServicesAsync()
     {
-        if (_adb is null || _questWidget is null) return;
+        if (_services is null) return;
+        try
+        {
+            await _services.Spotify.StartAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Spotify-Dienst konnte nicht gestartet werden", ex);
+        }
+
+        if (_adb is null || _services.Quest is null) return;
         try
         {
             await _adb.StartAsync();
-            _questWidget.Start();
+            _services.Quest.Start();
         }
         catch (Exception ex)
         {
@@ -135,7 +154,7 @@ public partial class App : Application
 
     private void OnQuestWirelessReady(object? sender, string ip)
     {
-        var model = _questWidget?.Service.State.Model ?? "Quest";
+        var model = _services?.Quest?.State.Model ?? "Quest";
         _dispatcher.TryEnqueue(() => _trayIcon?.ShowNotification($"{model} per WLAN verbunden", $"Kabel kann ab · {ip}:{QuestService.WirelessPort}"));
     }
 
@@ -170,7 +189,7 @@ public partial class App : Application
         {
             if (_settingsWindow is null)
             {
-                _settingsWindow = new SettingsWindow(new SettingsContext(_settings, _widgetManager, _taskbarGuard, _headsetWidget, _adb?.AdbPath));
+                _settingsWindow = new SettingsWindow(new SettingsContext(_settings, _widgetManager, _taskbarGuard, _adb?.AdbPath, ShowEditor));
                 _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             }
             _settingsWindow.Activate();
@@ -181,10 +200,29 @@ public partial class App : Application
         }
     }
 
+    private void ShowEditor()
+    {
+        if (_widgetManager is null) return;
+        try
+        {
+            if (_editorWindow is null)
+            {
+                _editorWindow = new WidgetEditorWindow(_widgetManager);
+                _editorWindow.Closed += (_, _) => _editorWindow = null;
+            }
+            _editorWindow.Activate();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Widget-Editor konnte nicht geöffnet werden", ex);
+        }
+    }
+
     private IReadOnlyList<TrayMenuItem> BuildTrayMenu()
     {
         var items = new List<TrayMenuItem>
         {
+            new("Widget-Editor …", ShowEditor),
             new("Einstellungen …", ShowSettings),
             TrayMenuItem.Separator,
         };
@@ -220,8 +258,13 @@ public partial class App : Application
         Log.Info("TaskbarTools wird beendet.");
         try
         {
+            _editorWindow?.Close();
             _settingsWindow?.Close();
             _widgetManager?.Dispose();
+            _services?.Quest?.Dispose();
+            _services?.Toggles.Dispose();
+            _services?.Bluetooth.Dispose();
+            _services?.Spotify.Dispose();
             _adb?.Dispose();
             _taskbarGuard?.Dispose();
             _trayIcon?.Dispose();

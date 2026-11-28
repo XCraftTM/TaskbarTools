@@ -5,8 +5,13 @@ Kleine Widgets direkt in der Windows-11-Taskbar, gebaut mit [Deskband11Lib](http
 | Widget | Anzeige | Linksklick | Rechtsklick |
 |---|---|---|---|
 | **Spotify** | Cover, Titel, Fortschritt, ⏮ ⏯ ⏭ | großes Cover, Zeit, Zufall/Wiederholen | Spotify öffnen, Steuerung, Titel kopieren |
-| **Kopfhörer** | Akku in %, ausgegraut wenn getrennt | Name, Status, Akku | Bluetooth-/Sound-Einstellungen, Gerät wählen |
+| **Geräte-Akku** (beliebig oft) | Symbol je Geräteart (Kopfhörer, Maus, Tastatur, Controller, …), Akku in % | Name, Art, Status, Akku | Bluetooth-Einstellungen, anderes Gerät wählen |
 | **Meta Quest** | Akku, beim Laden Restzeit | Leistung, mAh, Temperatur, Verbindung | Wireless ADB, WLAN trennen, IP kopieren, scrcpy |
+| **Schnellschalter** (beliebig oft) | runder Knopf, Akzentfarbe = an | – (Klick schaltet um) | umschalten, zugehörige Windows-Einstellungen |
+
+Schnellschalter: Taskbar automatisch ausblenden, dunkler Modus, Bluetooth, WLAN, Mikrofon stumm, Wachhalten, versteckte Dateien, Dateiendungen, Energieplan Höchstleistung, Windows Update 7 Tage pausieren (mit UAC-Abfrage).
+
+**Widget-Editor** (Tray → „Widget-Editor …“ oder Rechtsklick auf ein Widget): nachgebaute Taskbar mit den drei Bereichen „ganz links“, „neben dem Startknopf“ und „neben dem Infobereich“. Widgets per Drag & Drop verschieben, über die Palette hinzufügen, per Klick konfigurieren oder entfernen. Jedes Widget erscheint wahlweise auf allen Monitoren, nur auf dem Hauptmonitor oder nur auf den Nebenmonitoren. Rechts vom Infobereich ist in Windows kein Platz für fremde Inhalte.
 
 Dazu kommt der **Taskbar-Wächter**: Er holt die (automatisch ausgeblendete) Taskbar zurück nach vorne, wenn Windows sie fälschlich hinter normale Fenster legt.
 
