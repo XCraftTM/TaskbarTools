@@ -2,7 +2,7 @@ using TaskbarTools.Core.Diagnostics;
 
 namespace TaskbarTools.Core.Toggles;
 
-/// <summary>Verfügbare Schnellschalter. Der Name wird in den Einstellungen gespeichert – nicht umbenennen.</summary>
+/// <summary>Available quick toggles. The name is stored in the settings – do not rename.</summary>
 public enum QuickToggleKind
 {
     TaskbarAutoHide,
@@ -17,32 +17,32 @@ public enum QuickToggleKind
     WindowsUpdatePause,
 }
 
-/// <summary>Ein Schalter für eine Windows-Einstellung, z. B. "Taskbar automatisch ausblenden".</summary>
+/// <summary>A toggle for a Windows setting, e.g. "Automatically hide the taskbar".</summary>
 public abstract class QuickToggle
 {
     private bool? _isOn;
 
     public abstract QuickToggleKind Kind { get; }
 
-    /// <summary>Kurzer Name, z. B. "Dunkler Modus".</summary>
+    /// <summary>Short name, e.g. "Dark mode".</summary>
     public abstract string Name { get; }
 
-    /// <summary>Was "an" bedeutet, für Tooltip und Editor.</summary>
+    /// <summary>What "on" means, for the tooltip and the editor.</summary>
     public abstract string Description { get; }
 
-    /// <summary>Segoe-Fluent-Icons-Zeichen.</summary>
+    /// <summary>Segoe Fluent Icons character.</summary>
     public abstract string Glyph { get; }
 
-    /// <summary>Ob das Umschalten eine Admin-Bestätigung (UAC) braucht.</summary>
+    /// <summary>Whether toggling requires admin confirmation (UAC).</summary>
     public virtual bool RequiresElevation => false;
 
-    /// <summary>Aktueller Zustand, null = unbekannt / nicht verfügbar.</summary>
+    /// <summary>Current state, null = unknown / not available.</summary>
     public bool? IsOn => _isOn;
 
-    /// <summary>Wird auf einem beliebigen Thread ausgelöst.</summary>
+    /// <summary>Raised on an arbitrary thread.</summary>
     public event EventHandler? Changed;
 
-    /// <summary>Zustand neu lesen (wird regelmäßig aufgerufen, weil er sich auch außerhalb ändern kann).</summary>
+    /// <summary>Re-read the state (called regularly, since it can also change externally).</summary>
     public async Task RefreshAsync()
     {
         try
@@ -51,25 +51,25 @@ public abstract class QuickToggle
         }
         catch (Exception ex)
         {
-            Log.Warn($"Schnellschalter '{Name}': Zustand nicht lesbar", ex);
+            Log.Warn($"Quick toggle '{Name}': could not read state", ex);
             SetState(null);
         }
     }
 
-    /// <summary>Umschalten. Gibt false zurück, wenn es nicht geklappt hat (z. B. UAC abgelehnt).</summary>
+    /// <summary>Toggle. Returns false if it did not work (e.g. UAC declined).</summary>
     public async Task<bool> ToggleAsync()
     {
         var target = !(IsOn ?? false);
         try
         {
             var ok = await WriteAsync(target);
-            Log.Info($"Schnellschalter '{Name}' → {(target ? "an" : "aus")}{(ok ? string.Empty : " (fehlgeschlagen)")}");
+            Log.Info($"Quick toggle '{Name}' → {(target ? "on" : "off")}{(ok ? string.Empty : " (failed)")}");
             await RefreshAsync();
             return ok;
         }
         catch (Exception ex)
         {
-            Log.Warn($"Schnellschalter '{Name}' konnte nicht umgeschaltet werden", ex);
+            Log.Warn($"Quick toggle '{Name}' could not be toggled", ex);
             await RefreshAsync();
             return false;
         }
@@ -88,8 +88,8 @@ public abstract class QuickToggle
 }
 
 /// <summary>
-/// Hält je einen Schalter pro Art (mehrere Widgets mit demselben Schalter teilen sich den Zustand)
-/// und liest die benutzten Schalter alle 5 s neu.
+/// Holds one toggle per kind (multiple widgets with the same toggle share its state)
+/// and re-reads the toggles in use every 5 s.
 /// </summary>
 public sealed class QuickToggleService : IDisposable
 {
@@ -104,7 +104,7 @@ public sealed class QuickToggleService : IDisposable
         _timer = new Timer(_ => _ = RefreshAllAsync(), null, RefreshInterval, RefreshInterval);
     }
 
-    /// <summary>Alle Arten mit Name/Beschreibung, für den Editor.</summary>
+    /// <summary>All kinds with name/description, for the editor.</summary>
     public static IReadOnlyList<QuickToggle> Catalog { get; } = Enum.GetValues<QuickToggleKind>().Select(Create).ToList();
 
     public QuickToggle Get(QuickToggleKind kind)

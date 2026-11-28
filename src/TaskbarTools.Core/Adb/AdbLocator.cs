@@ -1,10 +1,10 @@
 namespace TaskbarTools.Core.Adb;
 
-/// <summary>Sucht eine vorhandene adb.exe.</summary>
+/// <summary>Locates an existing adb.exe.</summary>
 public static class AdbLocator
 {
     /// <summary>
-    /// Reihenfolge: eingestellter Pfad → PATH → winget (Google.PlatformTools) → Android SDK.
+    /// Search order: configured path → PATH → winget (Google.PlatformTools) → Android SDK.
     /// </summary>
     public static string? Find(string? configuredPath)
     {

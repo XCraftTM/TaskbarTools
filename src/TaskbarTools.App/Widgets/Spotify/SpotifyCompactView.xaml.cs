@@ -60,13 +60,13 @@ public sealed partial class SpotifyCompactView : UserControl, IOrientationAware
         if (!state.IsAvailable)
         {
             TitleText.Text = "Spotify";
-            ArtistText.Text = "Nicht aktiv";
+            ArtistText.Text = "Not active";
             ToolTipService.SetToolTip(TitleText.Parent as FrameworkElement, null);
         }
         else
         {
             TitleText.Text = string.IsNullOrWhiteSpace(state.Title) ? "Spotify" : state.Title;
-            ArtistText.Text = string.IsNullOrWhiteSpace(state.Artist) ? (state.IsPlaying ? "Spielt" : "Pausiert") : state.Artist;
+            ArtistText.Text = string.IsNullOrWhiteSpace(state.Artist) ? (state.IsPlaying ? "Playing" : "Paused") : state.Artist;
             var tooltip = string.Join(Environment.NewLine, new[] { state.Title, state.Artist, state.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
             ToolTipService.SetToolTip(TitleText.Parent as FrameworkElement, string.IsNullOrEmpty(tooltip) ? null : tooltip);
         }
@@ -75,7 +75,7 @@ public sealed partial class SpotifyCompactView : UserControl, IOrientationAware
         PlayPauseIcon.Glyph = glyph;
         VerticalPlayPauseIcon.Glyph = glyph;
 
-        // Ohne Sitzung startet Play Spotify, deshalb bleibt der Knopf dann aktiv.
+        // Without a session, Play starts Spotify, so the button stays enabled.
         PlayPauseButton.IsEnabled = !state.IsAvailable || state.CanPlayPause;
         PreviousButton.IsEnabled = state.IsAvailable && state.CanGoPrevious;
         NextButton.IsEnabled = state.IsAvailable && state.CanGoNext;
@@ -114,14 +114,14 @@ public sealed partial class SpotifyCompactView : UserControl, IOrientationAware
         {
             var bitmap = await CoverLoader.LoadAsync(bytes, decodeWidth: 64);
 
-            // Inzwischen kann schon ein anderer Titel da sein.
+            // A different track may have started in the meantime.
             if (_shownThumbnailKey != state.ThumbnailKey) return;
             CoverImage.Source = bitmap;
             CoverFallbackIcon.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex)
         {
-            Log.Warn("Cover konnte nicht angezeigt werden", ex);
+            Log.Warn("Could not display cover", ex);
             CoverImage.Source = null;
             CoverFallbackIcon.Visibility = Visibility.Visible;
         }

@@ -9,7 +9,7 @@ using WinUIEx;
 
 namespace TaskbarTools.App.Settings;
 
-/// <summary>Was das Einstellungsfenster braucht, um Änderungen sofort anzuwenden.</summary>
+/// <summary>What the settings window needs to apply changes immediately.</summary>
 public sealed record SettingsContext(
     SettingsStore Store,
     WidgetManager Widgets,
@@ -17,7 +17,7 @@ public sealed record SettingsContext(
     string? ActiveAdbPath,
     Action OpenEditor);
 
-/// <summary>Einstellungsfenster. Jede Änderung wird sofort gespeichert und angewendet. Widgets selbst: siehe Widget-Editor.</summary>
+/// <summary>Settings window. Every change is saved and applied immediately. For the widgets themselves, see the widget editor.</summary>
 public sealed partial class SettingsWindow : Window
 {
     private readonly SettingsContext _context;
@@ -30,7 +30,7 @@ public sealed partial class SettingsWindow : Window
         InitializeComponent();
 
         ExtendsContentIntoTitleBar = false;
-        // Titelleiste im selben Hell/Dunkel-Modus wie der Inhalt.
+        // Title bar in the same light/dark mode as the content.
         AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         this.SetWindowSize(720, 820);
@@ -50,12 +50,12 @@ public sealed partial class SettingsWindow : Window
         _loading = true;
         try
         {
-            // Allgemein
+            // General
             AutostartToggle.IsOn = Autostart.IsEnabledFor(_exePath);
             var registered = Autostart.RegisteredPath;
             AutostartDescription.Text = registered is not null && !Autostart.IsEnabledFor(_exePath)
-                ? $"Eingetragen ist eine andere Kopie: {registered}"
-                : "Startet TaskbarTools beim Anmelden (ohne Admin-Rechte).";
+                ? $"Another copy is registered: {registered}"
+                : "Starts TaskbarTools when you sign in (no admin rights needed).";
 
             // Widgets
             UpdateWidgetSummary();
@@ -64,8 +64,8 @@ public sealed partial class SettingsWindow : Window
             AutoWirelessToggle.IsOn = Settings.AutoWirelessAdb;
             AdbPathBox.Text = Settings.AdbPath ?? string.Empty;
             AdbPathDescription.Text = _context.ActiveAdbPath is { } adb
-                ? $"Verwendet: {adb}. Änderungen gelten nach einem Neustart von TaskbarTools."
-                : "adb.exe wurde nicht gefunden (winget install Google.PlatformTools). Quest-Widget ist aus.";
+                ? $"Using: {adb}. Changes take effect after restarting TaskbarTools."
+                : "adb.exe was not found (winget install Google.PlatformTools). The Quest widget is off.";
 
             // Taskbar
             GuardToggle.IsOn = _context.Guard.IsRunning;
@@ -88,13 +88,13 @@ public sealed partial class SettingsWindow : Window
         var shown = instances.Count(i => i.Enabled);
         var names = string.Join(", ", instances.Where(i => i.Enabled).Select(i => WidgetCatalog.Describe(i, _context.Widgets.Services)));
         var monitors = _context.Widgets.MonitorCount;
-        WidgetSummaryText.Text = $"{shown} von {instances.Count} Widgets aktiv{(names.Length > 0 ? $": {names}" : string.Empty)}. {monitors} Taskbar{(monitors == 1 ? string.Empty : "s")} erkannt.";
+        WidgetSummaryText.Text = $"{shown} of {instances.Count} widgets active{(names.Length > 0 ? $": {names}" : string.Empty)}. {monitors} taskbar{(monitors == 1 ? string.Empty : "s")} detected.";
     }
 
     private void UpdateGuardDescription() =>
         GuardDescription.Text = _context.Guard.LastCorrection is { } last
-            ? $"Holt die Taskbar zurück, wenn sie hinter Fenstern verschwindet. Bisher {_context.Guard.CorrectionCount}× korrigiert, zuletzt {last:HH:mm}."
-            : "Holt die Taskbar zurück, wenn sie hinter Fenstern verschwindet. Echte Vollbild-Apps bleiben unberührt.";
+            ? $"Brings the taskbar back when it disappears behind windows. Corrected {_context.Guard.CorrectionCount}× so far, last at {last:HH:mm}."
+            : "Brings the taskbar back when it disappears behind windows. True fullscreen apps are left alone.";
 
     private void OnAutostartToggled(object sender, RoutedEventArgs e)
     {
@@ -119,8 +119,8 @@ public sealed partial class SettingsWindow : Window
         if (value == Settings.AdbPath) return;
         _context.Store.Update(s => s.AdbPath = value);
         AdbPathDescription.Text = value is not null && !File.Exists(value)
-            ? "Datei nicht gefunden – es wird weiter automatisch gesucht."
-            : $"Gespeichert. Gilt nach einem Neustart von TaskbarTools. (Automatisch gefunden: {AdbLocator.Find(null) ?? "nichts"})";
+            ? "File not found – falling back to automatic search."
+            : $"Saved. Takes effect after restarting TaskbarTools. (Found automatically: {AdbLocator.Find(null) ?? "nothing"})";
     }
 
     private void OnGuardToggled(object sender, RoutedEventArgs e)

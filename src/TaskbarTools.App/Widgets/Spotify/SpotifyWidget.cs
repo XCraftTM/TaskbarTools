@@ -4,8 +4,8 @@ using Windows.ApplicationModel.DataTransfer;
 
 namespace TaskbarTools.App.Widgets.Spotify;
 
-/// <summary>Spotify: Cover, Titel/Interpret, Zurück / Play-Pause / Weiter.</summary>
-/// <remarks>Der Dienst gehört der App und wird von allen Spotify-Widgets geteilt.</remarks>
+/// <summary>Spotify: cover, title/artist, previous / play-pause / next.</summary>
+/// <remarks>The service is owned by the app and shared by all Spotify widgets.</remarks>
 public sealed class SpotifyWidget(string id, SpotifyMediaService service) : ITaskbarWidget
 {
     private readonly SpotifyMediaService _service = service;
@@ -32,13 +32,13 @@ public sealed class SpotifyWidget(string id, SpotifyMediaService service) : ITas
         var hasTitle = state.IsAvailable && !string.IsNullOrWhiteSpace(state.Title);
         return
         [
-            WidgetAction.Create(state.IsAvailable ? "Spotify öffnen" : "Spotify starten", "", SpotifyMediaService.LaunchSpotify),
+            WidgetAction.Create(state.IsAvailable ? "Open Spotify" : "Start Spotify", "", SpotifyMediaService.LaunchSpotify),
             WidgetAction.Separator,
-            new("Zurück", "", _service.PreviousAsync, state.IsAvailable && state.CanGoPrevious),
-            new(state.IsPlaying ? "Pause" : "Abspielen", state.IsPlaying ? "" : "", _service.TogglePlayPauseAsync, state.IsAvailable && state.CanPlayPause),
-            new("Weiter", "", _service.NextAsync, state.IsAvailable && state.CanGoNext),
+            new("Previous", "", _service.PreviousAsync, state.IsAvailable && state.CanGoPrevious),
+            new(state.IsPlaying ? "Pause" : "Play", state.IsPlaying ? "" : "", _service.TogglePlayPauseAsync, state.IsAvailable && state.CanPlayPause),
+            new("Next", "", _service.NextAsync, state.IsAvailable && state.CanGoNext),
             WidgetAction.Separator,
-            WidgetAction.Create("Titel kopieren", "", () => CopyTitle(state), hasTitle),
+            WidgetAction.Create("Copy title", "", () => CopyTitle(state), hasTitle),
         ];
     }
 

@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:TaskbarTools.App.Editor"
-    Title="TaskbarTools – Widget-Editor">
+    Title="TaskbarTools – Widget editor">
 
     <Window.SystemBackdrop>
         <MicaBackdrop />
@@ -85,12 +85,12 @@
             </Style>
         </Grid.Resources>
 
-        <!--  Titel  -->
+        <!--  Title  -->
         <StackPanel Spacing="4">
-            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Widget-Editor" />
+            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Widget editor" />
             <TextBlock
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="Widgets per Drag &amp; Drop verschieben – innerhalb eines Bereichs oder zwischen den Bereichen. Klick auf ein Widget zeigt seine Einstellungen. Änderungen gelten sofort."
+                Text="Drag and drop widgets to move them – within an area or between areas. Click a widget to see its settings. Changes apply immediately."
                 TextWrapping="Wrap" />
         </StackPanel>
 
@@ -101,7 +101,7 @@
             Orientation="Horizontal"
             Spacing="8" />
 
-        <!--  Nachgebaute Taskbar  -->
+        <!--  Mock taskbar  -->
         <Border
             Grid.Row="2"
             Padding="12,10"
@@ -121,16 +121,16 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel>
-                    <TextBlock Style="{StaticResource ZoneLabel}" Text="Ganz links" />
+                    <TextBlock Style="{StaticResource ZoneLabel}" Text="Far left" />
                     <ListView x:Name="LeftZone" Style="{StaticResource Zone}" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="2">
-                    <TextBlock Style="{StaticResource ZoneLabel}" Text="Neben dem Startknopf" />
+                    <TextBlock Style="{StaticResource ZoneLabel}" Text="Next to Start" />
                     <ListView x:Name="StartZone" Style="{StaticResource Zone}" />
                 </StackPanel>
 
-                <!--  Startknopf und App-Symbole (nur Deko)  -->
+                <!--  Start button and app icons (decoration only)  -->
                 <StackPanel
                     Grid.Column="3"
                     Margin="0,18,0,0"
@@ -138,7 +138,7 @@
                     Opacity="0.55"
                     Orientation="Horizontal"
                     Spacing="6">
-                    <!--  Windows-Logo aus vier Quadraten  -->
+                    <!--  Windows logo made of four squares  -->
                     <Grid
                         Width="18"
                         Height="18"
@@ -163,11 +163,11 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="5">
-                    <TextBlock Style="{StaticResource ZoneLabel}" Text="Neben dem Infobereich" />
+                    <TextBlock Style="{StaticResource ZoneLabel}" Text="Next to notification area" />
                     <ListView x:Name="TrayZone" Style="{StaticResource Zone}" />
                 </StackPanel>
 
-                <!--  Infobereich (nur Deko)  -->
+                <!--  Notification area (decoration only)  -->
                 <StackPanel
                     Grid.Column="6"
                     Margin="0,18,0,0"
@@ -183,7 +183,7 @@
             </Grid>
         </Border>
 
-        <!--  Eigenschaften des ausgewählten Widgets  -->
+        <!--  Properties of the selected widget  -->
         <ScrollViewer Grid.Row="3">
             <Border
                 Padding="20,16"

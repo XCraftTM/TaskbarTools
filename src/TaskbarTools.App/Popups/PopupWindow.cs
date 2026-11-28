@@ -11,12 +11,12 @@ using static TaskbarTools.App.Native.NativeMethods;
 namespace TaskbarTools.App.Popups;
 
 /// <summary>
-/// Randloses Flyout-Fenster im Stil der Windows-11-Taskbar-Popups (Acrylic, abgerundet, immer oben,
-/// nicht in Alt+Tab/Taskbar). Wird an einem Widget verankert und schließt sich bei Fokusverlust oder Esc.
+/// Borderless flyout window styled like the Windows 11 taskbar popups (acrylic, rounded, always on top,
+/// not in Alt+Tab/taskbar). Anchored to a widget; closes when it loses focus or on Esc.
 /// </summary>
 /// <remarks>
-/// Ein echtes Top-Level-Fenster statt eines XAML-Flyouts, weil das Widget ein per SetWindowRgn
-/// beschnittenes Kindfenster der Taskbar ist – ein Flyout darin würde abgeschnitten.
+/// A real top-level window instead of a XAML flyout, because the widget is a child window of the taskbar
+/// clipped via SetWindowRgn – a flyout inside it would be cut off.
 /// </remarks>
 public sealed class PopupWindow : Window
 {
@@ -33,7 +33,7 @@ public sealed class PopupWindow : Window
         Title = "TaskbarTools";
         SystemBackdrop = new DesktopAcrylicBackdrop();
 
-        // ContentControl statt Grid, damit das Fenster Tastaturfokus (Esc) bekommen kann.
+        // ContentControl instead of Grid so the window can receive keyboard focus (Esc).
         _root = new ContentControl
         {
             Content = content,
@@ -70,17 +70,17 @@ public sealed class PopupWindow : Window
     public bool IsClosed => _isClosed;
 
     /// <summary>
-    /// Positioniert das Popup an der Taskbar neben dem Widget und zeigt es an.
+    /// Positions the popup at the taskbar next to the widget and shows it.
     /// </summary>
-    /// <param name="widgetHwnd">Fenster des Widgets (Kindfenster der Taskbar).</param>
-    /// <param name="edge">An welcher Bildschirmkante die Taskbar liegt.</param>
-    /// <param name="anchorScreen">Optionaler Ankerpunkt in Bildschirm-Pixeln (z. B. Mauszeiger); sonst Mitte des Widgets.</param>
+    /// <param name="widgetHwnd">The widget's window (a child window of the taskbar).</param>
+    /// <param name="edge">The screen edge the taskbar is on.</param>
+    /// <param name="anchorScreen">Optional anchor point in screen pixels (e.g. the pointer); otherwise the center of the widget.</param>
     public void ShowAt(nint widgetHwnd, TaskbarEdge edge, PointInt32? anchorScreen = null)
     {
         var scale = Math.Max(1, GetDpiForWindow(widgetHwnd)) / 96.0;
         var gap = (int)Math.Round(GapDip * scale);
 
-        // Die Inhaltsfläche (ohne Rahmen) muss genau so groß sein wie der Inhalt – sonst wird rechts/unten abgeschnitten.
+        // The client area (without border) must be exactly the size of the content – otherwise the right/bottom gets cut off.
         AppWindow.ResizeClient(new SizeInt32((int)Math.Ceiling(ContentWidth * scale), (int)Math.Ceiling(ContentHeight * scale)));
         var width = AppWindow.Size.Width;
         var height = AppWindow.Size.Height;
@@ -134,7 +134,7 @@ public sealed class PopupWindow : Window
         }
         catch
         {
-            // Fenster ist schon weg.
+            // Window is already gone.
         }
     }
 
@@ -142,7 +142,7 @@ public sealed class PopupWindow : Window
     {
         if (args.WindowActivationState == WindowActivationState.Deactivated)
         {
-            // Erst schließen, wenn das Popup einmal aktiv war – sonst schließt es sich beim Öffnen sofort.
+            // Only close once the popup has been active – otherwise it would close immediately on opening.
             if (_wasActivated) CloseSafely();
             return;
         }

@@ -48,7 +48,7 @@ public sealed partial class DeviceBatteryCompactView : UserControl, IOrientation
         PercentText.Text = percent is { } p ? $"{p} %" : "–";
         VerticalPercentText.Text = percent is { } vp ? $"{vp}" : "–";
 
-        // Getrennt: ausgegraut, Wert ist nur der zuletzt bekannte.
+        // Disconnected: grayed out, the value is only the last known one.
         Root.Opacity = connected ? 1.0 : 0.45;
 
         var color = BatteryColors.For(percent, connected, ActualTheme == ElementTheme.Dark);
@@ -63,9 +63,9 @@ public sealed partial class DeviceBatteryCompactView : UserControl, IOrientation
             PercentText.ClearValue(TextBlock.ForegroundProperty);
         }
 
-        var percentText = percent is { } tp ? $"{tp} %" : "unbekannt";
+        var percentText = percent is { } tp ? $"{tp} %" : "unknown";
         ToolTipService.SetToolTip(Root, device is null
-            ? "Kein Bluetooth-Gerät mit Akkuanzeige gefunden"
-            : $"{device.Name}{Environment.NewLine}{(connected ? $"Verbunden · Akku {percentText}" : $"Getrennt · zuletzt {percentText}")}");
+            ? "No Bluetooth device with battery reporting found"
+            : $"{device.Name}{Environment.NewLine}{(connected ? $"Connected · battery {percentText}" : $"Disconnected · last {percentText}")}");
     }
 }

@@ -5,24 +5,24 @@ using static TaskbarTools.Core.Taskbar.TaskbarNative;
 namespace TaskbarTools.Core.Taskbar;
 
 /// <summary>
-/// Hält die Taskbar(s) "immer im Vordergrund", wenn Explorer das fälschlich aufhebt.
+/// Keeps the taskbar(s) "always on top" when Explorer wrongly drops that state.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Hintergrund: Explorers "Rude Window Manager" nimmt der Taskbar <c>WS_EX_TOPMOST</c>, sobald er auf einem Monitor
-/// eine Vollbild-App vermutet. Das geht schief bei unsichtbaren Vollbild-Overlays (layered + transparent, z. B. von
-/// GPU-/Game-Overlays) und bei einer Race Condition beim Wiederherstellen minimierter Fenster (Chromium-Browser).
-/// Dann landet die (automatisch ausgeblendete) Taskbar hinter normalen Fenstern.
+/// Background: Explorer's "Rude Window Manager" removes <c>WS_EX_TOPMOST</c> from the taskbar as soon as it suspects
+/// a fullscreen app on a monitor. This goes wrong with invisible fullscreen overlays (layered + transparent, e.g. from
+/// GPU/game overlays) and with a race condition when restoring minimized windows (Chromium browsers).
+/// The (auto-hidden) taskbar then ends up behind normal windows.
 /// </para>
-/// <para>Ablauf bei jedem Vordergrundwechsel / Shell-Hook-Ereignis (entprellt) und zusätzlich alle 2 s:</para>
+/// <para>Sequence on every foreground change / shell hook event (debounced) and additionally every 2 s:</para>
 /// <list type="number">
-/// <item>Hat eine Taskbar <c>WS_EX_TOPMOST</c> verloren und läuft auf dem Monitor <b>keine echte</b> Vollbild-App?</item>
-/// <item>Stufe 1 (wie RudeWindowFixer): unsichtbare Vollbild-Overlays mit "NonRudeHWND" markieren und Explorer
-/// per Shell-Hook-Nachricht neu rechnen lassen.</item>
-/// <item>Stufe 2 (nach 250 ms, falls nötig): <c>SetWindowPos(HWND_TOPMOST)</c> auf die Taskbar.</item>
-/// <item>Jede Korrektur wird mit dem vermutlichen Verursacher ins Log geschrieben.</item>
+/// <item>Has a taskbar lost <c>WS_EX_TOPMOST</c> while <b>no real</b> fullscreen app is running on its monitor?</item>
+/// <item>Stage 1 (like RudeWindowFixer): mark invisible fullscreen overlays with "NonRudeHWND" and make Explorer
+/// recalculate via a shell hook message.</item>
+/// <item>Stage 2 (after 250 ms, if needed): <c>SetWindowPos(HWND_TOPMOST)</c> on the taskbar.</item>
+/// <item>Every correction is logged together with the likely culprit.</item>
 /// </list>
-/// Muss auf einem Thread mit Nachrichtenschleife (UI-Thread) erstellt und gestartet werden.
+/// Must be created and started on a thread with a message loop (UI thread).
 /// </remarks>
 public sealed class TaskbarZOrderGuard : IDisposable
 {
@@ -55,7 +55,7 @@ public sealed class TaskbarZOrderGuard : IDisposable
 
     public bool IsRunning => _hwnd != 0;
 
-    /// <summary>Anzahl Korrekturen seit dem Start.</summary>
+    /// <summary>Number of corrections since start.</summary>
     public int CorrectionCount { get; private set; }
 
     public DateTime? LastCorrection { get; private set; }
@@ -74,20 +74,20 @@ public sealed class TaskbarZOrderGuard : IDisposable
         };
         RegisterClassEx(ref wc);
 
-        // Top-Level (unsichtbar), damit auch Broadcasts ankommen.
+        // Top-level (invisible) so that broadcasts arrive too.
         _hwnd = CreateWindowEx(0, WindowClassName, "TaskbarTools Guard", 0, 0, 0, 0, 0, 0, 0, _hInstance, 0);
         if (_hwnd == 0)
         {
-            Log.Error($"Taskbar-Wächter: Fenster konnte nicht erstellt werden (Fehler {Marshal.GetLastWin32Error()}).");
+            Log.Error($"Taskbar guard: could not create window (error {Marshal.GetLastWin32Error()}).");
             return;
         }
 
         _shellHookMessage = RegisterWindowMessage("SHELLHOOK");
-        if (!RegisterShellHookWindow(_hwnd)) Log.Warn("Taskbar-Wächter: Shell-Hook nicht verfügbar, nur Vordergrund-Events.");
+        if (!RegisterShellHookWindow(_hwnd)) Log.Warn("Taskbar guard: shell hook not available, using foreground events only.");
         _winEventHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0, _winEventProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
         SetTimer(_hwnd, PeriodicTimerId, PeriodicMs, 0);
 
-        Log.Info("Taskbar-Wächter gestartet.");
+        Log.Info("Taskbar guard started.");
         Check();
     }
 
@@ -104,7 +104,7 @@ public sealed class TaskbarZOrderGuard : IDisposable
         UnregisterClass(WindowClassName, _hInstance);
         _hwnd = 0;
         _pendingVerify.Clear();
-        Log.Info("Taskbar-Wächter gestoppt.");
+        Log.Info("Taskbar guard stopped.");
     }
 
     private nint WindowProc(nint hWnd, uint msg, nint wParam, nint lParam)
@@ -138,7 +138,7 @@ public sealed class TaskbarZOrderGuard : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Error("Taskbar-Wächter: Fehler", ex);
+            Log.Error("Taskbar guard: error", ex);
         }
 
         return DefWindowProc(hWnd, msg, wParam, lParam);
@@ -146,7 +146,7 @@ public sealed class TaskbarZOrderGuard : IDisposable
 
     private void OnWinEvent(nint hook, uint eventType, nint hwnd, int idObject, int idChild, uint thread, uint time) => ScheduleCheck();
 
-    /// <summary>Entprellt: Viele Ereignisse kurz hintereinander führen zu einer Prüfung.</summary>
+    /// <summary>Debounced: many events in quick succession result in a single check.</summary>
     private void ScheduleCheck()
     {
         if (_hwnd != 0) SetTimer(_hwnd, DebounceTimerId, DebounceMs, 0);
@@ -162,11 +162,11 @@ public sealed class TaskbarZOrderGuard : IDisposable
             if (IsLegitFullscreen(monitor)) continue;
             if (!AllowCorrection()) continue;
 
-            // Stufe 1: Explorer selbst korrigieren lassen.
+            // Stage 1: let Explorer correct it itself.
             var marked = MarkInvisibleOverlays(monitor);
             Broadcast(HSHELL_MONITORCHANGED, 0);
 
-            Log.Info($"Taskbar ({monitor}) lag nicht mehr im Vordergrund. Diagnose:{Environment.NewLine}{Diagnose(monitor, marked)}");
+            Log.Info($"Taskbar ({monitor}) was no longer on top. Diagnostics:{Environment.NewLine}{Diagnose(monitor, marked)}");
             _pendingVerify.Add(taskbar);
         }
 
@@ -180,15 +180,15 @@ public sealed class TaskbarZOrderGuard : IDisposable
             _pendingVerify.Remove(taskbar);
             if (IsTopmost(taskbar))
             {
-                RecordCorrection("Explorer hat neu gerechnet");
+                RecordCorrection("Explorer recalculated");
                 continue;
             }
 
             if (IsLegitFullscreen(MonitorRect(taskbar))) continue;
 
-            // Stufe 2: erzwingen.
+            // Stage 2: force it.
             SetWindowPos(taskbar, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-            RecordCorrection(IsTopmost(taskbar) ? "erzwungen (SetWindowPos)" : "FEHLGESCHLAGEN – Taskbar ließ sich nicht nach vorne holen");
+            RecordCorrection(IsTopmost(taskbar) ? "forced (SetWindowPos)" : "FAILED – could not bring the taskbar to the front");
         }
     }
 
@@ -196,10 +196,10 @@ public sealed class TaskbarZOrderGuard : IDisposable
     {
         CorrectionCount++;
         LastCorrection = DateTime.Now;
-        Log.Info($"Taskbar-Korrektur #{CorrectionCount}: {how}.");
+        Log.Info($"Taskbar correction #{CorrectionCount}: {how}.");
     }
 
-    /// <summary>Schutz gegen ein Hin und Her mit Explorer.</summary>
+    /// <summary>Protection against a tug-of-war with Explorer.</summary>
     private bool AllowCorrection()
     {
         var now = DateTime.UtcNow;
@@ -209,7 +209,7 @@ public sealed class TaskbarZOrderGuard : IDisposable
             if (now - _lastThrottleLog > TimeSpan.FromMinutes(1))
             {
                 _lastThrottleLog = now;
-                Log.Warn($"Taskbar-Wächter: mehr als {MaxCorrectionsPerMinute} Korrekturen pro Minute – pausiere kurz (Explorer setzt immer wieder zurück).");
+                Log.Warn($"Taskbar guard: more than {MaxCorrectionsPerMinute} corrections per minute – pausing briefly (Explorer keeps resetting).");
             }
             return false;
         }
@@ -218,7 +218,7 @@ public sealed class TaskbarZOrderGuard : IDisposable
     }
 
     /// <summary>
-    /// Echte Vollbild-Apps (Spiel, Video im Vollbild, Präsentation): Dann gehört die Taskbar zu Recht nach hinten.
+    /// Real fullscreen apps (game, fullscreen video, presentation): then the taskbar rightly belongs in the background.
     /// </summary>
     private bool IsLegitFullscreen(RECT monitor)
     {
@@ -237,15 +237,15 @@ public sealed class TaskbarZOrderGuard : IDisposable
 
         if (!GetWindowRect(foreground, out var rect) || !rect.Intersects(monitor)) return false;
 
-        // Ein maximiertes Fenster hat Titelleiste/Rahmen; echtes Vollbild ist rahmenlos und deckt den Monitor ganz ab.
+        // A maximized window has a title bar/frame; real fullscreen is frameless and covers the whole monitor.
         var style = Style(foreground);
         var hasFrame = (style & WS_CAPTION) == WS_CAPTION || (style & WS_THICKFRAME) != 0;
         return !hasFrame && rect.Covers(monitor);
     }
 
     /// <summary>
-    /// Markiert sichtbare, unsichtbar-durchklickbare Vollbild-Overlays als "NonRudeHWND" und meldet Explorer,
-    /// dass sie kein Vollbild mehr sind. Gibt die Beschreibungen der markierten Fenster zurück.
+    /// Marks visible but see-through, click-through fullscreen overlays as "NonRudeHWND" and tells Explorer
+    /// that they are no longer fullscreen. Returns the descriptions of the marked windows.
     /// </summary>
     private static List<string> MarkInvisibleOverlays(RECT monitor)
     {
@@ -278,21 +278,21 @@ public sealed class TaskbarZOrderGuard : IDisposable
 
     private static string Diagnose(RECT monitor, List<string> markedOverlays)
     {
-        var lines = new List<string> { $"  Vordergrund: {Describe(GetForegroundWindow())}" };
+        var lines = new List<string> { $"  Foreground: {Describe(GetForegroundWindow())}" };
 
-        // Oberstes sichtbares Fenster auf diesem Monitor (Z-Reihenfolge von oben).
+        // Topmost visible window on this monitor (z-order from the top).
         for (var hwnd = GetTopWindow(0); hwnd != 0; hwnd = GetWindow(hwnd, GW_HWNDNEXT))
         {
             if (!IsWindowVisible(hwnd) || IsCloaked(hwnd)) continue;
             if (ClassName(hwnd) is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") continue;
             if (!GetWindowRect(hwnd, out var rect) || !rect.Intersects(monitor) || rect.Width == 0 || rect.Height == 0) continue;
-            lines.Add($"  Oberstes Fenster: {Describe(hwnd)}");
+            lines.Add($"  Top window: {Describe(hwnd)}");
             break;
         }
 
         lines.Add(markedOverlays.Count == 0
-            ? "  Unsichtbare Vollbild-Overlays: keine (vermutlich Timing-Fehler beim Aktivieren)"
-            : $"  Unsichtbare Vollbild-Overlays markiert: {string.Join(" | ", markedOverlays)}");
+            ? "  Invisible fullscreen overlays: none (probably a timing bug during activation)"
+            : $"  Invisible fullscreen overlays marked: {string.Join(" | ", markedOverlays)}");
         return string.Join(Environment.NewLine, lines);
     }
 

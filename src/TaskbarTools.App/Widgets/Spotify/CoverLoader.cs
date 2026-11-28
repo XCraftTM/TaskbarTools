@@ -4,10 +4,10 @@ using Windows.Storage.Streams;
 
 namespace TaskbarTools.App.Widgets.Spotify;
 
-/// <summary>Wandelt Cover-Bytes in ein Bild für XAML um (muss auf dem UI-Thread laufen).</summary>
+/// <summary>Converts cover bytes into an image for XAML (must run on the UI thread).</summary>
 internal static class CoverLoader
 {
-    /// <param name="decodeWidth">Dekodierbreite in DIP. Doppelt so groß wie angezeigt, damit es bei hoher Skalierung scharf bleibt.</param>
+    /// <param name="decodeWidth">Decode width in DIP. Twice the displayed size so it stays sharp at high scaling.</param>
     public static async Task<BitmapImage> LoadAsync(byte[] bytes, int decodeWidth)
     {
         var bitmap = new BitmapImage { DecodePixelWidth = decodeWidth, DecodePixelType = DecodePixelType.Logical };

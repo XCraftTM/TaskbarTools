@@ -29,7 +29,7 @@ public class DeviceKindTests
     [InlineData("MX Master 3S", DeviceKind.Mouse)]
     [InlineData("JBL Tune 770NC", DeviceKind.Headphones)]
     [InlineData("Logitech K380 Keyboard", DeviceKind.Keyboard)]
-    [InlineData("Irgendwas", DeviceKind.Generic)]
+    [InlineData("Something", DeviceKind.Generic)]
     public void Name(string name, DeviceKind expected) => Assert.Equal(expected, DeviceKindClassifier.FromName(name));
 
     [Fact]

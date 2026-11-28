@@ -3,11 +3,9 @@ using TaskbarTools.Core.Quest;
 
 namespace TaskbarTools.App.Widgets.Quest;
 
-/// <summary>Gemeinsame Texte für kompakte Ansicht, Details und Tooltip.</summary>
+/// <summary>Shared texts for the compact view, details and tooltip.</summary>
 internal static class QuestFormat
 {
-    private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
-
     public static string Duration(TimeSpan time)
     {
         if (time.TotalMinutes < 1) return "< 1 min";
@@ -17,23 +15,23 @@ internal static class QuestFormat
 
     public static string Connection(QuestState state) => (state.ViaUsb, state.ViaWireless) switch
     {
-        (true, true) => "USB + WLAN",
+        (true, true) => "USB + Wi-Fi",
         (true, false) => "USB",
-        (false, true) => "WLAN",
-        _ => "Nicht verbunden",
+        (false, true) => "Wi-Fi",
+        _ => "Not connected",
     };
 
-    public static string Number(double value, string format) => value.ToString(format, German);
+    public static string Number(double value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
 
-    /// <summary>"18,0 W · 3819 mA (gemessen)"</summary>
+    /// <summary>"18.0 W · 3819 mA (measured)"</summary>
     public static string Power(ChargeEstimate battery)
     {
-        if (!battery.IsCharging) return "Entlädt";
+        if (!battery.IsCharging) return "Discharging";
         var parts = new List<string>();
         if (battery.InputWatts is { } watts) parts.Add($"{Number(watts, "0.0")} W");
         if (battery.ChargeRateMicroAmps is { } rate) parts.Add($"{Number(rate / 1000, "0")} mA");
-        if (parts.Count == 0) return "Wird berechnet …";
-        return $"{string.Join(" · ", parts)} ({(battery.IsRateMeasured ? "gemessen" : "geschätzt")})";
+        if (parts.Count == 0) return "Calculating …";
+        return $"{string.Join(" · ", parts)} ({(battery.IsRateMeasured ? "measured" : "estimated")})";
     }
 
     public static string Capacity(ChargeEstimate battery) =>

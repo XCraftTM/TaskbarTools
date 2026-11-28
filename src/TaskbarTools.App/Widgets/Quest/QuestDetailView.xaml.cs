@@ -7,7 +7,7 @@ using Windows.UI;
 
 namespace TaskbarTools.App.Widgets.Quest;
 
-/// <summary>Linksklick-Popup für die Quest: Akku, Restzeit, Messwerte, Verbindung, Wireless-ADB-Knöpfe.</summary>
+/// <summary>Left-click popup for the Quest: battery, remaining time, readings, connection, wireless ADB buttons.</summary>
 public sealed partial class QuestDetailView : UserControl
 {
     private static readonly Color Gray = Color.FromArgb(255, 0x80, 0x80, 0x80);
@@ -60,10 +60,10 @@ public sealed partial class QuestDetailView : UserControl
         var charging = battery?.IsCharging == true;
         ChargingIcon.Visibility = charging ? Visibility.Visible : Visibility.Collapsed;
         EtaText.Text = battery is null ? string.Empty
-            : !charging ? "lädt nicht"
-            : battery.Level >= 100 ? "voll geladen"
-            : battery.TimeToFull is { } eta ? $"voll in ~{QuestFormat.Duration(eta)} (gegen {DateTime.Now.Add(eta):HH:mm})"
-            : "Restzeit wird berechnet …";
+            : !charging ? "not charging"
+            : battery.Level >= 100 ? "fully charged"
+            : battery.TimeToFull is { } eta ? $"full in ~{QuestFormat.Duration(eta)} (around {DateTime.Now.Add(eta):HH:mm})"
+            : "Calculating remaining time …";
 
         var color = charging ? null : BatteryColors.For(battery?.Level, state.IsConnected, isDark);
         if (color is { } c)
@@ -82,7 +82,7 @@ public sealed partial class QuestDetailView : UserControl
         TemperatureText.Text = state.TemperatureCelsius is { } t ? $"{QuestFormat.Number(t, "0.0")} °C" : "–";
         UpdatedText.Text = state.UpdatedAt is { } updated ? updated.LocalDateTime.ToString("HH:mm:ss") : "–";
 
-        StatusText.Text = state.IsUnauthorized ? "Bitte USB-Debugging in der Brille erlauben (\"Immer erlauben\")." : state.StatusMessage;
+        StatusText.Text = state.IsUnauthorized ? "Please allow USB debugging in the headset (\"Always allow\")." : state.StatusMessage;
         if (state.Wireless == WirelessAdbStatus.Ready && !state.IsUnauthorized) StatusText.Foreground = new SolidColorBrush(isDark ? GreenDark : GreenLight);
         else if (state.Wireless == WirelessAdbStatus.Failed || state.IsUnauthorized) StatusText.Foreground = new SolidColorBrush(BatteryColors.For(0, true, isDark)!.Value);
         else StatusText.ClearValue(TextBlock.ForegroundProperty);

@@ -8,25 +8,25 @@ namespace TaskbarTools.Core.Quest;
 
 public enum WirelessAdbStatus
 {
-    /// <summary>Noch nichts passiert.</summary>
+    /// <summary>Nothing has happened yet.</summary>
     Idle,
 
-    /// <summary>tcpip/connect läuft gerade.</summary>
+    /// <summary>tcpip/connect in progress.</summary>
     Working,
 
-    /// <summary>Per WLAN verbunden.</summary>
+    /// <summary>Connected via Wi-Fi.</summary>
     Ready,
 
-    /// <summary>Letzter Versuch fehlgeschlagen (siehe Statusmeldung).</summary>
+    /// <summary>Last attempt failed (see status message).</summary>
     Failed,
 }
 
-/// <summary>Momentaufnahme der Quest.</summary>
+/// <summary>Snapshot of the Quest.</summary>
 public sealed record QuestState
 {
     public static QuestState None { get; } = new();
 
-    /// <summary>Per USB oder WLAN erreichbar und autorisiert.</summary>
+    /// <summary>Reachable via USB or Wi-Fi and authorized.</summary>
     public bool IsConnected => ViaUsb || ViaWireless;
 
     public bool ViaUsb { get; init; }
@@ -39,12 +39,12 @@ public sealed record QuestState
 
     public string? IpAddress { get; init; }
 
-    /// <summary>Per USB angesteckt, aber USB-Debugging in der Brille noch nicht erlaubt.</summary>
+    /// <summary>Plugged in via USB, but USB debugging has not been allowed in the headset yet.</summary>
     public bool IsUnauthorized { get; init; }
 
     public WirelessAdbStatus Wireless { get; init; }
 
-    /// <summary>Kurzer Hinweis für die UI, z. B. "Kabel kann ab".</summary>
+    /// <summary>Short hint for the UI, e.g. "You can unplug the cable".</summary>
     public string StatusMessage { get; init; } = string.Empty;
 
     public ChargeEstimate? Battery { get; init; }
@@ -55,11 +55,11 @@ public sealed record QuestState
 }
 
 /// <summary>
-/// Überwacht die Quest über ADB: Akku/Restladezeit, USB/WLAN-Verbindung und automatisches Wireless ADB.
+/// Monitors the Quest over ADB: battery/time to full, USB/Wi-Fi connection and automatic wireless ADB.
 /// <list type="number">
-/// <item>Quest per USB erkannt → WLAN-IP lesen → <c>tcpip 5555</c> → <c>connect ip:5555</c> → "Kabel kann ab".</item>
-/// <item>WLAN-Verbindung weg (Standby) → mit Backoff wieder <c>connect</c>.</item>
-/// <item>Nach einem Neustart der Quest ist tcpip aus ("connection refused") → Hinweis, einmal per USB anzustecken.</item>
+/// <item>Quest detected via USB → read Wi-Fi IP → <c>tcpip 5555</c> → <c>connect ip:5555</c> → "You can unplug the cable".</item>
+/// <item>Wi-Fi connection lost (standby) → <c>connect</c> again with backoff.</item>
+/// <item>After the Quest restarts, tcpip is off ("connection refused") → hint to plug in via USB once.</item>
 /// </list>
 /// </summary>
 public sealed partial class QuestService : IDisposable
@@ -79,7 +79,7 @@ public sealed partial class QuestService : IDisposable
     private readonly Timer _timer;
     private volatile bool _disposed;
 
-    // Zustand (unter _sync)
+    // State (guarded by _sync)
     private string? _usbSerial;
     private string? _wirelessSerial;
     private string? _hardwareSerial;
@@ -106,18 +106,18 @@ public sealed partial class QuestService : IDisposable
 
     public QuestState State { get; private set; } = QuestState.None;
 
-    /// <summary>Verwendete adb.exe (z. B. für scrcpy).</summary>
+    /// <summary>The adb.exe in use (e.g. for scrcpy).</summary>
     public string AdbPath => _adb.AdbPath;
 
-    /// <summary>Wird auf einem Hintergrund-Thread ausgelöst.</summary>
+    /// <summary>Raised on a background thread.</summary>
     public event EventHandler? StateChanged;
 
-    /// <summary>Wireless ADB ist eingerichtet; Argument ist die IP. Für die Benachrichtigung "Kabel kann ab".</summary>
+    /// <summary>Wireless ADB is set up; the argument is the IP. Used for the "You can unplug the cable" notification.</summary>
     public event EventHandler<string>? WirelessReady;
 
     public void Start() => _ = ProcessDevicesAsync(_adb.Devices);
 
-    /// <summary>Manuell (Menü): Wireless ADB über die USB-Verbindung einrichten.</summary>
+    /// <summary>Manual (menu): set up wireless ADB over the USB connection.</summary>
     public Task EnableWirelessAsync()
     {
         string? usb;
@@ -129,7 +129,7 @@ public sealed partial class QuestService : IDisposable
         return usb is null ? Task.CompletedTask : SetupWirelessAsync(usb);
     }
 
-    /// <summary>Manuell (Menü): WLAN-Verbindung trennen; bis zum nächsten USB-Anstecken nicht automatisch neu verbinden.</summary>
+    /// <summary>Manual (menu): disconnect Wi-Fi; don't reconnect automatically until the next USB plug-in.</summary>
     public async Task DisconnectWirelessAsync()
     {
         string? target;
@@ -140,10 +140,10 @@ public sealed partial class QuestService : IDisposable
         }
         if (target is null) return;
         await _adb.RunAsync(TimeSpan.FromSeconds(5), "disconnect", target);
-        SetStatus(WirelessAdbStatus.Idle, "WLAN-Verbindung getrennt");
+        SetStatus(WirelessAdbStatus.Idle, "Wi-Fi disconnected");
     }
 
-    /// <summary>Seriennummer für Befehle (USB bevorzugt), null wenn nicht verbunden.</summary>
+    /// <summary>Serial to use for commands (USB preferred), null if not connected.</summary>
     public string? ActiveSerial
     {
         get
@@ -163,7 +163,7 @@ public sealed partial class QuestService : IDisposable
         await _devicesGate.WaitAsync();
         try
         {
-            // Identität (Seriennummer, Modell) einmal pro adb-Verbindung abfragen.
+            // Query identity (serial, model) once per adb connection.
             foreach (var serial in _identities.Keys.Where(k => !devices.Any(d => d.Serial == k && d.IsReady)).ToList()) _identities.TryRemove(serial, out _);
             foreach (var device in devices.Where(d => d.IsReady && !_identities.ContainsKey(d.Serial)))
             {
@@ -194,13 +194,13 @@ public sealed partial class QuestService : IDisposable
                 _unauthorized = hardwareSerial is null && devices.Any(d => d.IsUnauthorized && !d.IsWireless && (knownSerial is null || d.Serial == knownSerial));
 
                 if (usb is null) _setupDoneForCurrentUsb = false;
-                else if (!hadUsb && _setupRunning == 0) _manualDisconnect = false; // neues Anstecken hebt manuelles Trennen auf
+                else if (!hadUsb && _setupRunning == 0) _manualDisconnect = false; // plugging in again cancels a manual disconnect
 
                 if (wireless is not null)
                 {
                     _wireless = WirelessAdbStatus.Ready;
                     _reconnectFailures = 0;
-                    if (_statusMessage.StartsWith("Neustart", StringComparison.Ordinal) || _statusMessage.StartsWith("Nicht erreichbar", StringComparison.Ordinal)) _statusMessage = string.Empty;
+                    if (_statusMessage.StartsWith("Restart", StringComparison.Ordinal) || _statusMessage.StartsWith("Unreachable", StringComparison.Ordinal)) _statusMessage = string.Empty;
                 }
                 else if (_wireless == WirelessAdbStatus.Ready && _setupRunning == 0)
                 {
@@ -213,11 +213,11 @@ public sealed partial class QuestService : IDisposable
                     _estimator.Reset();
                     _battery = null;
                     _nextReconnectAt = DateTimeOffset.Now + ReconnectBaseDelay;
-                    Log.Info("Quest getrennt.");
+                    Log.Info("Quest disconnected.");
                 }
                 else if (isConnected && !wasConnected)
                 {
-                    Log.Info($"Quest verbunden ({(usb is not null ? "USB" : "WLAN")}).");
+                    Log.Info($"Quest connected ({(usb is not null ? "USB" : "Wi-Fi")}).");
                 }
 
                 if (usb is not null && wireless is null && _settings.Current.AutoWirelessAdb && !_setupDoneForCurrentUsb && !_manualDisconnect && _setupRunning == 0)
@@ -233,7 +233,7 @@ public sealed partial class QuestService : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Warn("ADB-Geräteliste konnte nicht ausgewertet werden", ex);
+            Log.Warn("Could not process the ADB device list", ex);
             pollNow = false;
         }
         finally
@@ -273,7 +273,7 @@ public sealed partial class QuestService : IDisposable
 
     private async Task PollBatteryAsync()
     {
-        if (!await _pollGate.WaitAsync(0)) return; // läuft schon
+        if (!await _pollGate.WaitAsync(0)) return; // already running
         try
         {
             var serial = ActiveSerial;
@@ -292,7 +292,7 @@ public sealed partial class QuestService : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Warn("Quest-Akku konnte nicht gelesen werden", ex);
+            Log.Warn("Could not read the Quest battery", ex);
         }
         finally
         {
@@ -306,13 +306,13 @@ public sealed partial class QuestService : IDisposable
         if (ip is null) return;
         var target = $"{ip}:{WirelessPort}";
 
-        // Eine "offline"-Leiche in der Liste blockiert ein neues connect.
+        // A stale "offline" entry in the list blocks a new connect.
         if (_adb.Devices.Any(d => d.Serial == target && !d.IsReady)) await _adb.RunAsync(TimeSpan.FromSeconds(5), "disconnect", target);
 
         var result = await _adb.RunAsync(TimeSpan.FromSeconds(8), "connect", target);
         if (IsConnectSuccess(result))
         {
-            Log.Info($"Quest per WLAN wieder verbunden ({target}).");
+            Log.Info($"Quest reconnected via Wi-Fi ({target}).");
             lock (_sync) _reconnectFailures = 0;
             return;
         }
@@ -323,7 +323,7 @@ public sealed partial class QuestService : IDisposable
             _reconnectFailures++;
             var delay = TimeSpan.FromTicks(Math.Min(ReconnectMaxDelay.Ticks, ReconnectBaseDelay.Ticks * (1L << Math.Min(_reconnectFailures - 1, 4))));
             _nextReconnectAt = DateTimeOffset.Now + delay;
-            _statusMessage = refused ? "Neustart erkannt – einmal per USB anstecken" : "Nicht erreichbar (Standby oder aus)";
+            _statusMessage = refused ? "Restart detected – plug in via USB once" : "Unreachable (standby or off)";
         }
         Publish();
     }
@@ -333,28 +333,28 @@ public sealed partial class QuestService : IDisposable
         if (Interlocked.Exchange(ref _setupRunning, 1) == 1) return;
         try
         {
-            SetStatus(WirelessAdbStatus.Working, "Wireless ADB wird eingerichtet …");
+            SetStatus(WirelessAdbStatus.Working, "Setting up wireless ADB …");
 
             var ip = await GetWifiIpAsync(usbSerial);
             if (ip is null)
             {
-                Fail("Quest ist nicht mit dem WLAN verbunden");
+                Fail("Quest is not connected to Wi-Fi");
                 return;
             }
             if (ip != _settings.Current.QuestLastIp) _settings.Update(s => s.QuestLastIp = ip);
             var target = $"{ip}:{WirelessPort}";
 
-            // Läuft adbd schon im TCP-Modus (z. B. von vorhin), reicht ein connect – ohne adbd-Neustart.
+            // If adbd is already in TCP mode (e.g. from earlier), a connect is enough – no adbd restart needed.
             if (!IsConnectSuccess(await _adb.RunAsync(TimeSpan.FromSeconds(5), "connect", target)))
             {
                 var tcpip = await _adb.RunOnAsync(usbSerial, TimeSpan.FromSeconds(15), "tcpip", WirelessPort.ToString());
                 if (!tcpip.Success)
                 {
-                    Fail($"tcpip fehlgeschlagen: {tcpip.AllText}");
+                    Fail($"tcpip failed: {tcpip.AllText}");
                     return;
                 }
 
-                // adbd startet neu; USB ist kurz weg.
+                // adbd restarts; USB drops out briefly.
                 await Task.Delay(TimeSpan.FromSeconds(2));
                 var connected = false;
                 for (var attempt = 0; attempt < 6 && !connected; attempt++)
@@ -364,7 +364,7 @@ public sealed partial class QuestService : IDisposable
                 }
                 if (!connected)
                 {
-                    Fail("Verbindung per WLAN fehlgeschlagen");
+                    Fail("Wi-Fi connection failed");
                     return;
                 }
             }
@@ -374,14 +374,14 @@ public sealed partial class QuestService : IDisposable
                 _setupDoneForCurrentUsb = true;
                 _reconnectFailures = 0;
             }
-            Log.Info($"Wireless ADB aktiv: {target}");
-            SetStatus(WirelessAdbStatus.Ready, "Kabel kann ab");
+            Log.Info($"Wireless ADB active: {target}");
+            SetStatus(WirelessAdbStatus.Ready, "You can unplug the cable");
             WirelessReady?.Invoke(this, ip);
         }
         catch (Exception ex)
         {
-            Log.Warn("Wireless ADB konnte nicht eingerichtet werden", ex);
-            Fail("Fehler beim Einrichten von Wireless ADB");
+            Log.Warn("Could not set up wireless ADB", ex);
+            Fail("Failed to set up wireless ADB");
         }
         finally
         {
@@ -390,7 +390,7 @@ public sealed partial class QuestService : IDisposable
 
         void Fail(string message)
         {
-            lock (_sync) _setupDoneForCurrentUsb = true; // nicht in Schleife wiederholen; manuell über das Menü erneut möglich
+            lock (_sync) _setupDoneForCurrentUsb = true; // don't retry in a loop; can be retried manually from the menu
             Log.Warn($"Wireless ADB: {message}");
             SetStatus(WirelessAdbStatus.Failed, message);
         }

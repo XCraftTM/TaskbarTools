@@ -3,7 +3,7 @@ using System.Text;
 
 namespace TaskbarTools.Core.Taskbar;
 
-/// <summary>Win32-Aufrufe für den Taskbar-Wächter.</summary>
+/// <summary>Win32 calls for the taskbar guard.</summary>
 internal static class TaskbarNative
 {
     public const int GWL_STYLE = -16;
@@ -37,11 +37,11 @@ internal static class TaskbarNative
 
     public const int DWMWA_CLOAKED = 14;
 
-    /// <summary>Shell-Hook-Codes. 0x35/0x36 sind undokumentiert (Vollbild an/aus), siehe RudeWindowFixer.</summary>
+    /// <summary>Shell hook codes. 0x35/0x36 are undocumented (fullscreen on/off), see RudeWindowFixer.</summary>
     public const int HSHELL_MONITORCHANGED = 0x10;
     public const int HSHELL_UNDOCUMENTED_FULLSCREEN_EXIT = 0x36;
 
-    /// <summary>Fenster mit dieser Property ignoriert der "Rude Window Manager" von Explorer.</summary>
+    /// <summary>Explorer's "Rude Window Manager" ignores windows with this property.</summary>
     public const string NonRudeProperty = "NonRudeHWND";
 
     public enum QueryUserNotificationState
@@ -204,7 +204,7 @@ internal static class TaskbarNative
     [DllImport("dwmapi.dll")]
     public static extern int DwmGetWindowAttribute(nint hwnd, int dwAttribute, out int pvAttribute, int cbAttribute);
 
-    // ── Hilfsfunktionen ───────────────────────────────────────────────────────
+    // ── Helpers ───────────────────────────────────────────────────────────────
 
     public static long ExStyle(nint hwnd) => GetWindowLongPtr(hwnd, GWL_EXSTYLE);
 
@@ -249,10 +249,10 @@ internal static class TaskbarNative
         return info.rcMonitor;
     }
 
-    /// <summary>Kurzbeschreibung für das Diagnose-Log.</summary>
+    /// <summary>Short description for the diagnostic log.</summary>
     public static string Describe(nint hwnd)
     {
-        if (hwnd == 0) return "(kein Fenster)";
+        if (hwnd == 0) return "(no window)";
         GetWindowRect(hwnd, out var rect);
         var ex = ExStyle(hwnd);
         var flags = new List<string>();

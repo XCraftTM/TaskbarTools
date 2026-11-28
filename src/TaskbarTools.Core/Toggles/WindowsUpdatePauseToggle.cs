@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Win32;
@@ -7,16 +7,16 @@ using TaskbarTools.Core.Diagnostics;
 namespace TaskbarTools.Core.Toggles;
 
 /// <summary>
-/// Windows Update pausieren (7 Tage) bzw. fortsetzen – dieselben Werte, die die Einstellungen-App setzt.
-/// Lesen geht ohne Admin; Schreiben (HKLM) startet TaskbarTools kurz mit Admin-Rechten (UAC-Abfrage).
+/// Pauses (7 days) or resumes Windows Update – the same values the Settings app sets.
+/// Reading works without admin rights; writing (HKLM) briefly starts TaskbarTools elevated (UAC prompt).
 /// </summary>
 internal sealed class WindowsUpdatePauseToggle : QuickToggle
 {
     public override QuickToggleKind Kind => QuickToggleKind.WindowsUpdatePause;
 
-    public override string Name => "Updates pausieren";
+    public override string Name => "Pause updates";
 
-    public override string Description => $"Windows Update für {WindowsUpdatePause.PauseDays} Tage pausieren (Admin-Bestätigung)";
+    public override string Description => $"Pause Windows Update for {WindowsUpdatePause.PauseDays} days";
 
     public override string Glyph => "";
 
@@ -41,13 +41,13 @@ internal sealed class WindowsUpdatePauseToggle : QuickToggle
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            Log.Info("Windows Update: Admin-Bestätigung abgelehnt.");
+            Log.Info("Windows Update: admin confirmation declined.");
             return false;
         }
     }
 }
 
-/// <summary>Liest und schreibt die Pause-Werte von Windows Update.</summary>
+/// <summary>Reads and writes the Windows Update pause values.</summary>
 public static class WindowsUpdatePause
 {
     public const int PauseDays = 7;
@@ -72,8 +72,8 @@ public static class WindowsUpdatePause
     }
 
     /// <summary>
-    /// Wird vom mit Admin-Rechten gestarteten TaskbarTools aufgerufen (Argument <see cref="PauseArgument"/>
-    /// bzw. <see cref="ResumeArgument"/>). Gibt den Exit-Code zurück.
+    /// Called by the elevated TaskbarTools instance (argument <see cref="PauseArgument"/>
+    /// or <see cref="ResumeArgument"/>). Returns the exit code.
     /// </summary>
     public static int Apply(bool pause)
     {
@@ -91,18 +91,18 @@ public static class WindowsUpdatePause
                 key.SetValue("PauseFeatureUpdatesEndTime", end);
                 key.SetValue("PauseQualityUpdatesStartTime", start);
                 key.SetValue("PauseQualityUpdatesEndTime", end);
-                Log.Info($"Windows Update pausiert bis {end}.");
+                Log.Info($"Windows Update paused until {end}.");
             }
             else
             {
                 foreach (var name in ValueNames) key.DeleteValue(name, throwOnMissingValue: false);
-                Log.Info("Windows Update fortgesetzt.");
+                Log.Info("Windows Update resumed.");
             }
             return 0;
         }
         catch (Exception ex)
         {
-            Log.Error("Windows Update: Pause konnte nicht gesetzt werden", ex);
+            Log.Error("Windows Update: could not set pause", ex);
             return 1;
         }
     }

@@ -1,0 +1,78 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="TaskbarTools"
+           Manufacturer="XCraftTM"
+           Version="$(ProductVersion)"
+           UpgradeCode="F0510A04-259B-4D23-A0CA-7C5291325704"
+           Scope="perUser"
+           Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon.ico" SourceFile="..\..\src\TaskbarTools.App\Assets\AppIcon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/XCraftTM/TaskbarTools" />
+
+    <!-- Start with Windows. Disable with: msiexec /i TaskbarTools-x.y.z-x64.msi AUTOSTART=0 -->
+    <Property Id="AUTOSTART" Value="1" Secure="yes" />
+
+    <!--
+      Close a running TaskbarTools before Windows Installer checks for files in use: the exit argument asks the running
+      instance to shut down and waits until it has. CloseApplication is the fallback that terminates it.
+    -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+    <CustomAction Id="ExitRunningApp" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]TaskbarTools.exe&quot; --exit" Execute="immediate" Return="ignore" Impersonate="yes" />
+    <InstallExecuteSequence>
+      <Custom Action="ExitRunningApp" Before="InstallValidate" Condition="Installed OR WIX_UPGRADE_DETECTED" />
+    </InstallExecuteSequence>
+    <util:CloseApplication Id="CloseTaskbarTools" Target="TaskbarTools.exe" CloseMessage="yes" RebootPrompt="no" TerminateProcess="0" Timeout="5" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="TaskbarTools" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(SourceDir)\**">
+        <Exclude Files="$(SourceDir)\**\*.pdb" />
+        <Exclude Files="$(SourceDir)\TaskbarTools.exe" />
+      </Files>
+      <!-- The exe gets a fixed id so the shortcut and the launch action can reference it. -->
+      <Component Id="AppExe">
+        <File Id="AppExe" Source="$(SourceDir)\TaskbarTools.exe" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
+      <Shortcut Id="AppShortcut" Name="TaskbarTools" Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" />
+      <RegistryValue Root="HKCU" Key="Software\XCraftTM\TaskbarTools" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+      <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+    </Component>
+
+    <!-- Same value the app writes for "Start with Windows" (Autostart.cs). -->
+    <Component Id="Autostart" Directory="INSTALLFOLDER" Condition="AUTOSTART = 1">
+      <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="TaskbarTools" Type="string" Value="&quot;[#AppExe]&quot;" KeyPath="yes" />
+    </Component>
+
+    <Feature Id="Main">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="Autostart" />
+    </Feature>
+
+    <!-- UI: license, install, finish page with "Launch TaskbarTools" checkbox. -->
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch TaskbarTools" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#AppExe]" />
+    <CustomAction Id="LaunchApplication" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Impersonate="yes" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+    </UI>
+  </Package>
+</Wix>

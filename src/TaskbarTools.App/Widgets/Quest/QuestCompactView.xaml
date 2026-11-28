@@ -7,7 +7,7 @@
     Unloaded="OnUnloaded">
 
     <Grid x:Name="Root" Background="Transparent">
-        <!--  Horizontal: Symbol + Prozent, darunter Restzeit bzw. Verbindung  -->
+        <!--  Horizontal: icon + percent, below it remaining time or connection  -->
         <StackPanel
             x:Name="HorizontalLayout"
             HorizontalAlignment="Center"
@@ -47,7 +47,7 @@
             </StackPanel>
         </StackPanel>
 
-        <!--  Vertikal: nur Prozent  -->
+        <!--  Vertical: percent only  -->
         <TextBlock
             x:Name="VerticalPercentText"
             HorizontalAlignment="Center"

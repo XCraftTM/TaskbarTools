@@ -3,12 +3,12 @@ using TaskbarTools.Core.Diagnostics;
 
 namespace TaskbarTools.App;
 
-/// <summary>Öffnet Ordner, Dateien und URIs mit der Standard-App.</summary>
+/// <summary>Opens folders, files and URIs with the default app.</summary>
 internal static class ShellLauncher
 {
     /// <summary>
-    /// Öffnet einen Ordner im Explorer – direkt per ShellExecute auf den Pfad (wie ein Doppelklick).
-    /// Der frühere Weg "explorer.exe \"pfad\"" meldete aus TaskbarTools heraus "Der Pfad ist nicht verfügbar".
+    /// Opens a folder in Explorer – directly via ShellExecute on the path (like a double-click).
+    /// The earlier approach "explorer.exe \"path\"" reported "The path is not available" when run from TaskbarTools.
     /// </summary>
     public static void OpenFolder(string path)
     {
@@ -24,7 +24,7 @@ internal static class ShellLauncher
         }
         catch (Exception ex)
         {
-            Log.Warn($"Ordner konnte nicht geöffnet werden: {path}", ex);
+            Log.Warn($"Could not open folder: {path}", ex);
         }
     }
 }

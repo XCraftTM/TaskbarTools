@@ -4,14 +4,14 @@ using TaskbarTools.Core.Diagnostics;
 
 namespace TaskbarTools.Core.Adb;
 
-/// <summary>Ein von adb gemeldetes Gerät, z. B. ("1WMHH0000ABCDE", "device") oder ("192.168.1.50:5555", "offline").</summary>
+/// <summary>A device reported by adb, e.g. ("1WMHH0000ABCDE", "device") or ("192.168.1.50:5555", "offline").</summary>
 public sealed record AdbDevice(string Serial, string State)
 {
     public bool IsReady => State == "device";
 
     public bool IsUnauthorized => State == "unauthorized";
 
-    /// <summary>WLAN-Verbindungen haben die Form "ip:port".</summary>
+    /// <summary>Wi-Fi connections have the form "ip:port".</summary>
     public bool IsWireless => Serial.Contains(':');
 }
 
@@ -23,9 +23,9 @@ public sealed record AdbResult(int ExitCode, string Output, string Error, bool T
 }
 
 /// <summary>
-/// Schlanker Wrapper um die vorhandene <c>adb.exe</c>. Bewusst kein eigenes ADB-Protokoll:
-/// So nutzen App und Kommandozeile garantiert denselben adb-Server (verschiedene adb-Versionen
-/// werfen sich sonst gegenseitig raus).
+/// Thin wrapper around the existing <c>adb.exe</c>. Deliberately no custom ADB protocol implementation:
+/// this guarantees the app and the command line share the same adb server (different adb versions
+/// would otherwise keep kicking each other out).
 /// </summary>
 public sealed class AdbClient : IDisposable
 {
@@ -37,13 +37,13 @@ public sealed class AdbClient : IDisposable
 
     public string AdbPath => _adbPath;
 
-    /// <summary>Aktuelle Geräteliste (über <c>adb track-devices</c> laufend aktualisiert).</summary>
+    /// <summary>Current device list (kept up to date via <c>adb track-devices</c>).</summary>
     public IReadOnlyList<AdbDevice> Devices { get; private set; } = [];
 
-    /// <summary>Wird auf einem Hintergrund-Thread ausgelöst, wenn sich die Geräteliste ändert.</summary>
+    /// <summary>Raised on a background thread when the device list changes.</summary>
     public event EventHandler<IReadOnlyList<AdbDevice>>? DevicesChanged;
 
-    /// <summary>Startet den adb-Server (falls nötig) und die Geräteüberwachung.</summary>
+    /// <summary>Starts the adb server (if needed) and device tracking.</summary>
     public async Task StartAsync()
     {
         await StartServerAsync();
@@ -52,7 +52,7 @@ public sealed class AdbClient : IDisposable
 
     public Task<AdbResult> RunAsync(TimeSpan timeout, params string[] args) => RunAsync(args, timeout, _cts.Token);
 
-    /// <summary>Befehl für ein bestimmtes Gerät (<c>adb -s serial …</c>).</summary>
+    /// <summary>Command for a specific device (<c>adb -s serial …</c>).</summary>
     public Task<AdbResult> RunOnAsync(string serial, TimeSpan timeout, params string[] args) =>
         RunAsync(["-s", serial, .. args], timeout, _cts.Token);
 
@@ -64,7 +64,7 @@ public sealed class AdbClient : IDisposable
         var psi = CreateStartInfo(redirect: true);
         foreach (var arg in args) psi.ArgumentList.Add(arg);
 
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("adb konnte nicht gestartet werden.");
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start adb.");
         var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
 
@@ -78,13 +78,13 @@ public sealed class AdbClient : IDisposable
         catch (OperationCanceledException)
         {
             TryKill(process);
-            return new AdbResult(-1, string.Empty, "Zeitüberschreitung", TimedOut: true);
+            return new AdbResult(-1, string.Empty, "Timed out", TimedOut: true);
         }
     }
 
     /// <summary>
-    /// Server ohne umgeleitete Ausgabe starten: Der Server-Daemon würde sonst die Pipe erben und
-    /// ReadToEnd des ersten Befehls blockieren, bis der Server beendet wird.
+    /// Starts the server without redirected output: otherwise the server daemon would inherit the pipe and
+    /// block ReadToEnd of the first command until the server exits.
     /// </summary>
     private async Task StartServerAsync()
     {
@@ -99,13 +99,13 @@ public sealed class AdbClient : IDisposable
         }
         catch (OperationCanceledException)
         {
-            Log.Warn("adb start-server hat nicht rechtzeitig geantwortet.");
+            Log.Warn("adb start-server did not respond in time.");
         }
     }
 
     /// <summary>
-    /// <c>adb track-devices</c> liefert bei jeder Änderung die komplette Liste: 4 Hex-Zeichen Länge + "serial\tstatus\n"-Zeilen.
-    /// Endet der Prozess (z. B. adb kill-server), wird er nach kurzer Pause neu gestartet.
+    /// <c>adb track-devices</c> sends the complete list on every change: a 4-hex-digit length followed by "serial\tstatus\n" lines.
+    /// If the process exits (e.g. adb kill-server), it is restarted after a short pause.
     /// </summary>
     private async Task TrackDevicesLoopAsync(CancellationToken cancellationToken)
     {
@@ -115,7 +115,7 @@ public sealed class AdbClient : IDisposable
             {
                 var psi = CreateStartInfo(redirect: true);
                 psi.ArgumentList.Add("track-devices");
-                using var process = Process.Start(psi) ?? throw new InvalidOperationException("adb track-devices konnte nicht gestartet werden.");
+                using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start adb track-devices.");
                 using var registration = cancellationToken.Register(() => TryKill(process));
                 var reader = process.StandardOutput;
 
@@ -136,7 +136,7 @@ public sealed class AdbClient : IDisposable
             }
             catch (Exception ex)
             {
-                Log.Warn("adb-Geräteüberwachung unterbrochen", ex);
+                Log.Warn("adb device tracking interrupted", ex);
             }
 
             PublishDevices([]);
@@ -167,8 +167,8 @@ public sealed class AdbClient : IDisposable
     }
 
     /// <summary>
-    /// Liest genau <c>buffer.Length</c> Zeichen. adb.exe schreibt unter Windows im Textmodus, macht also aus jedem
-    /// "\n" ein "\r\n" – die Längenangabe zählt aber nur das "\n". Deshalb werden "\r" übersprungen.
+    /// Reads exactly <c>buffer.Length</c> characters. On Windows adb.exe writes in text mode, turning every
+    /// "\n" into "\r\n" – but the length prefix only counts the "\n". That is why "\r" is skipped.
     /// </summary>
     private static async Task<bool> ReadExactAsync(StreamReader reader, char[] buffer, CancellationToken cancellationToken)
     {
@@ -202,7 +202,7 @@ public sealed class AdbClient : IDisposable
         }
         catch
         {
-            // schon beendet
+            // already exited
         }
     }
 
@@ -215,7 +215,7 @@ public sealed class AdbClient : IDisposable
         }
         catch
         {
-            // ignorieren
+            // ignore
         }
         _cts.Dispose();
     }

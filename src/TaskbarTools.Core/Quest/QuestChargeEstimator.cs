@@ -1,41 +1,41 @@
 namespace TaskbarTools.Core.Quest;
 
-/// <summary>Ergebnis einer Schätzung.</summary>
+/// <summary>Result of an estimate.</summary>
 public sealed record ChargeEstimate
 {
     public int Level { get; init; }
 
     public bool IsCharging { get; init; }
 
-    /// <summary>Ladestrom auf Akkuseite in µA (≈ µAh/h), null solange unbekannt.</summary>
+    /// <summary>Charging current on the battery side in µA (≈ µAh/h), null while unknown.</summary>
     public double? ChargeRateMicroAmps { get; init; }
 
-    /// <summary>Ob <see cref="ChargeRateMicroAmps"/> gemessen (true) oder aus den Netzteildaten geschätzt ist (false).</summary>
+    /// <summary>Whether <see cref="ChargeRateMicroAmps"/> is measured (true) or estimated from the charger data (false).</summary>
     public bool IsRateMeasured { get; init; }
 
-    /// <summary>Vom Netzteil ausgehandelte Eingangsleistung in Watt.</summary>
+    /// <summary>Input power negotiated by the charger, in watts.</summary>
     public double? InputWatts { get; init; }
 
-    /// <summary>Geschätzte Restzeit bis voll, null wenn nicht ladend oder unbekannt.</summary>
+    /// <summary>Estimated time until full, null if not charging or unknown.</summary>
     public TimeSpan? TimeToFull { get; init; }
 
-    /// <summary>Aktuelle Ladung in mAh.</summary>
+    /// <summary>Current charge in mAh.</summary>
     public double? ChargeMilliAmpHours { get; init; }
 
-    /// <summary>Hochgerechnete Gesamtkapazität in mAh.</summary>
+    /// <summary>Extrapolated full capacity in mAh.</summary>
     public double? FullCapacityMilliAmpHours { get; init; }
 }
 
 /// <summary>
-/// Schätzt die Restladezeit der Quest. Port der Logik aus dem früheren Java-Tool <c>ChargeTimer</c>:
+/// Estimates the Quest's remaining charge time. Port of the logic from the earlier Java tool <c>ChargeTimer</c>:
 /// <list type="bullet">
-/// <item>Laderate bevorzugt gemessen aus der Änderung des "Charge counter" über die Zeit, exponentiell geglättet (0,65 / 0,35).</item>
-/// <item>Sonst geschätzt: Eingangsleistung (Vin × Iin) × 91 % Wirkungsgrad ÷ Akkuspannung.</item>
-/// <item>CC/CV-Modell: bis 85 % volle Rate, die letzten 15 % mit halber Rate.</item>
+/// <item>Charge rate preferably measured from the change in "Charge counter" over time, exponentially smoothed (0.65 / 0.35).</item>
+/// <item>Otherwise estimated: input power (Vin × Iin) × 91 % efficiency ÷ battery voltage.</item>
+/// <item>CC/CV model: full rate up to 85 %, half rate for the last 15 %.</item>
 /// </list>
-/// Korrektur gegenüber dem Java-Tool: Dort wurde der Vergleichswert bei <i>jeder</i> Abfrage (alle 10 s) ersetzt,
-/// die Mindest-Messdauer von ~30 s also nie erreicht – es wurde immer nur geschätzt. Hier bleibt der
-/// Vergleichswert stehen, bis genug Zeit vergangen ist.
+/// Fix compared to the Java tool: there, the reference value was replaced on <i>every</i> poll (every 10 s),
+/// so the minimum measurement window of ~30 s was never reached – it always fell back to the estimate. Here the
+/// reference value is kept until enough time has passed.
 /// </summary>
 public sealed class QuestChargeEstimator
 {
@@ -59,7 +59,7 @@ public sealed class QuestChargeEstimator
             return BaseEstimate(reading);
         }
 
-        // ── Gemessene Rate ───────────────────────────────────────────────────
+        // ── Measured rate ────────────────────────────────────────────────────
         var measured = false;
         if (_anchorCounter <= 0 || counter < _anchorCounter)
         {
@@ -126,8 +126,8 @@ public sealed class QuestChargeEstimator
     }
 
     /// <summary>
-    /// "Max charging current" ist der Eingangsstrom bei Eingangsspannung (z. B. 9 V / 2 A).
-    /// Der Laderegler setzt das auf Akkuspannung mit höherem Strom um: I_akku = Vin × Iin × η ÷ V_akku.
+    /// "Max charging current" is the input current at the input voltage (e.g. 9 V / 2 A).
+    /// The charge controller converts this to battery voltage at a higher current: I_batt = Vin × Iin × η ÷ V_batt.
     /// </summary>
     public static double? EstimateRateFromCharger(BatteryReading reading)
     {

@@ -3,7 +3,7 @@ using Microsoft.Win32;
 
 namespace TaskbarTools.Core.Toggles;
 
-/// <summary>Taskbar automatisch ausblenden – live über SHAppBarMessage, ohne Explorer-Neustart.</summary>
+/// <summary>Automatically hide the taskbar – live via SHAppBarMessage, without restarting Explorer.</summary>
 internal sealed class TaskbarAutoHideToggle : QuickToggle
 {
     private const uint ABM_GETSTATE = 0x4;
@@ -12,9 +12,9 @@ internal sealed class TaskbarAutoHideToggle : QuickToggle
 
     public override QuickToggleKind Kind => QuickToggleKind.TaskbarAutoHide;
 
-    public override string Name => "Taskbar ausblenden";
+    public override string Name => "Auto-hide taskbar";
 
-    public override string Description => "Taskbar automatisch ausblenden";
+    public override string Description => "Automatically hide the taskbar";
 
     public override string Glyph => "";
 
@@ -63,16 +63,16 @@ internal sealed class TaskbarAutoHideToggle : QuickToggle
     private static extern nint FindWindow(string? lpClassName, string? lpWindowName);
 }
 
-/// <summary>Dunkler Modus für Apps und Windows (Taskbar, Startmenü).</summary>
+/// <summary>Dark mode for apps and Windows (taskbar, Start menu).</summary>
 internal sealed class DarkModeToggle : QuickToggle
 {
     private const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
     public override QuickToggleKind Kind => QuickToggleKind.DarkMode;
 
-    public override string Name => "Dunkler Modus";
+    public override string Name => "Dark mode";
 
-    public override string Description => "Apps und Windows im dunklen Modus";
+    public override string Description => "Apps and Windows in dark mode";
 
     public override string Glyph => "";
 
@@ -94,18 +94,18 @@ internal sealed class DarkModeToggle : QuickToggle
     }
 }
 
-/// <summary>Explorer: versteckte Dateien bzw. Dateiendungen anzeigen.</summary>
+/// <summary>Explorer: show hidden files or file extensions.</summary>
 internal sealed class ExplorerViewToggle(QuickToggleKind kind) : QuickToggle
 {
     private const string AdvancedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
 
     public override QuickToggleKind Kind => kind;
 
-    public override string Name => kind == QuickToggleKind.HiddenFiles ? "Versteckte Dateien" : "Dateiendungen";
+    public override string Name => kind == QuickToggleKind.HiddenFiles ? "Hidden files" : "File extensions";
 
     public override string Description => kind == QuickToggleKind.HiddenFiles
-        ? "Versteckte Dateien und Ordner im Explorer anzeigen"
-        : "Dateiendungen (.txt, .exe, …) im Explorer anzeigen";
+        ? "Show hidden files and folders in Explorer"
+        : "Show file extensions (.txt, .exe, …) in Explorer";
 
     public override string Glyph => kind == QuickToggleKind.HiddenFiles ? "" : "";
 
@@ -130,7 +130,7 @@ internal sealed class ExplorerViewToggle(QuickToggleKind kind) : QuickToggle
     }
 }
 
-/// <summary>Wachhalten: kein Standby und kein Abschalten des Bildschirms, solange TaskbarTools läuft.</summary>
+/// <summary>Keep awake: no sleep and no display timeout while TaskbarTools is running.</summary>
 internal sealed class KeepAwakeToggle : QuickToggle, IDisposable
 {
     private const uint ES_CONTINUOUS = 0x80000000;
@@ -143,17 +143,17 @@ internal sealed class KeepAwakeToggle : QuickToggle, IDisposable
 
     public override QuickToggleKind Kind => QuickToggleKind.KeepAwake;
 
-    public override string Name => "Wachhalten";
+    public override string Name => "Keep awake";
 
-    public override string Description => "Kein Standby und Bildschirm bleibt an";
+    public override string Description => "No sleep, display stays on";
 
     public override string Glyph => "";
 
     protected override Task<bool?> ReadAsync() => Task.FromResult<bool?>(s_active);
 
     /// <summary>
-    /// SetThreadExecutionState gilt pro Thread. Ein eigener, dauerhaft laufender Thread hält den Zustand,
-    /// unabhängig davon, auf welchem Thread umgeschaltet wird.
+    /// SetThreadExecutionState applies per thread. A dedicated, permanently running thread holds the state,
+    /// regardless of which thread the toggle is switched on.
     /// </summary>
     protected override Task<bool> WriteAsync(bool on)
     {
@@ -192,7 +192,7 @@ internal sealed class KeepAwakeToggle : QuickToggle, IDisposable
     private static extern uint SetThreadExecutionState(uint esFlags);
 }
 
-/// <summary>Energieplan "Höchstleistung" (bzw. "Ultimative Leistung") statt "Ausbalanciert".</summary>
+/// <summary>Power plan "High performance" (or "Ultimate Performance") instead of "Balanced".</summary>
 internal sealed class HighPerformanceToggle : QuickToggle
 {
     private static readonly Guid Balanced = new("381b4222-f694-41f0-9685-ff5bb260df2e");
@@ -201,9 +201,9 @@ internal sealed class HighPerformanceToggle : QuickToggle
 
     public override QuickToggleKind Kind => QuickToggleKind.HighPerformance;
 
-    public override string Name => "Höchstleistung";
+    public override string Name => "High performance";
 
-    public override string Description => "Energieplan Höchstleistung statt Ausbalanciert";
+    public override string Description => "High performance power plan instead of Balanced";
 
     public override string Glyph => "";
 
@@ -229,7 +229,7 @@ internal sealed class HighPerformanceToggle : QuickToggle
             return Task.FromResult(PowerSetActiveScheme(0, ref balanced) == 0);
         }
 
-        // Viele Systeme haben "Höchstleistung" ausgeblendet; dann "Ultimative Leistung" versuchen.
+        // Many systems hide "High performance"; in that case try "Ultimate Performance".
         var high = HighPerformance;
         if (PowerSetActiveScheme(0, ref high) == 0) return Task.FromResult(true);
         var ultimate = UltimatePerformance;
@@ -246,7 +246,7 @@ internal sealed class HighPerformanceToggle : QuickToggle
     private static extern nint LocalFree(nint hMem);
 }
 
-/// <summary>Benachrichtigt Explorer und Apps über geänderte Einstellungen.</summary>
+/// <summary>Notifies Explorer and apps about changed settings.</summary>
 internal static class ShellNotify
 {
     private const uint WM_SETTINGCHANGE = 0x001A;
@@ -255,13 +255,13 @@ internal static class ShellNotify
     private const int SHCNE_ASSOCCHANGED = 0x08000000;
     private const nint HWND_BROADCAST = 0xFFFF;
 
-    /// <summary>Befehl "Aktualisieren" (F5) der Explorer-Dateiansicht.</summary>
+    /// <summary>"Refresh" command (F5) of the Explorer file view.</summary>
     private const int ExplorerRefreshCommand = 0x7103;
 
     public static void BroadcastSettingChange(string area) =>
         SendMessageTimeout(HWND_BROADCAST, WM_SETTINGCHANGE, 0, area, SMTO_ABORTIFHUNG, 200, out _);
 
-    /// <summary>Offene Explorer-Fenster und den Desktop neu zeichnen lassen.</summary>
+    /// <summary>Make open Explorer windows and the desktop redraw.</summary>
     public static void RefreshExplorerWindows()
     {
         SHChangeNotify(SHCNE_ASSOCCHANGED, 0, 0, 0);

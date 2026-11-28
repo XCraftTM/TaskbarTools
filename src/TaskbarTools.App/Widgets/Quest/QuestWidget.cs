@@ -7,8 +7,8 @@ using Windows.ApplicationModel.DataTransfer;
 
 namespace TaskbarTools.App.Widgets.Quest;
 
-/// <summary>Meta Quest: Akku, Restladezeit, automatisches Wireless ADB. Nur sichtbar, solange die Quest verbunden ist.</summary>
-/// <remarks>Der <see cref="QuestService"/> gehört der App und läuft auch ohne Widget weiter (Wireless ADB).</remarks>
+/// <summary>Meta Quest: battery, time to full, automatic wireless ADB. Only visible while the Quest is connected.</summary>
+/// <remarks>The <see cref="QuestService"/> is owned by the app and keeps running without the widget (wireless ADB).</remarks>
 public sealed class QuestWidget : ITaskbarWidget
 {
     private readonly SettingsStore _settings;
@@ -46,18 +46,18 @@ public sealed class QuestWidget : ITaskbarWidget
         var scrcpy = FindScrcpy();
         var actions = new List<WidgetAction>
         {
-            new("Wireless ADB jetzt aktivieren", "", Service.EnableWirelessAsync, state.ViaUsb && !state.ViaWireless && state.Wireless != WirelessAdbStatus.Working),
-            new("WLAN-Verbindung trennen", "", Service.DisconnectWirelessAsync, state.ViaWireless),
-            WidgetAction.Create("IP-Adresse kopieren", "", () => CopyText($"{state.IpAddress}:{QuestService.WirelessPort}"), state.IpAddress is not null),
+            new("Enable wireless ADB now", "", Service.EnableWirelessAsync, state.ViaUsb && !state.ViaWireless && state.Wireless != WirelessAdbStatus.Working),
+            new("Disconnect Wi-Fi", "", Service.DisconnectWirelessAsync, state.ViaWireless),
+            WidgetAction.Create("Copy IP address", "", () => CopyText($"{state.IpAddress}:{QuestService.WirelessPort}"), state.IpAddress is not null),
         };
 
         if (scrcpy is not null)
         {
-            actions.Add(WidgetAction.Create("Bildschirm spiegeln (scrcpy)", "", () => StartScrcpy(scrcpy), Service.ActiveSerial is not null));
+            actions.Add(WidgetAction.Create("Mirror screen (scrcpy)", "", () => StartScrcpy(scrcpy), Service.ActiveSerial is not null));
         }
 
         actions.Add(WidgetAction.Separator);
-        actions.Add(WidgetAction.Create("Wireless ADB automatisch beim Anstecken", string.Empty,
+        actions.Add(WidgetAction.Create("Enable wireless ADB automatically when plugged in", string.Empty,
             () => _settings.Update(s => s.AutoWirelessAdb = !s.AutoWirelessAdb), isChecked: _settings.Current.AutoWirelessAdb));
         return actions;
     }
@@ -71,13 +71,13 @@ public sealed class QuestWidget : ITaskbarWidget
             var psi = new ProcessStartInfo(path) { UseShellExecute = false, CreateNoWindow = true };
             psi.ArgumentList.Add("-s");
             psi.ArgumentList.Add(serial);
-            // scrcpy soll dieselbe adb.exe benutzen, sonst kollidieren die Server-Versionen.
+            // scrcpy must use the same adb.exe, otherwise the server versions clash.
             psi.Environment["ADB"] = Service.AdbPath;
             Process.Start(psi);
         }
         catch (Exception ex)
         {
-            Log.Warn("scrcpy konnte nicht gestartet werden", ex);
+            Log.Warn("Could not start scrcpy", ex);
         }
     }
 

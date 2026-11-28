@@ -20,7 +20,7 @@
     </UserControl.Resources>
 
     <Grid>
-        <!--  Horizontale Taskbar  -->
+        <!--  Horizontal taskbar  -->
         <Grid
             x:Name="HorizontalLayout"
             Padding="6,4"
@@ -31,7 +31,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <!--  Cover (oder Spotify-Symbol, wenn keins da ist)  -->
+            <!--  Cover (or Spotify icon if there is none)  -->
             <Border
                 Width="32"
                 Height="32"
@@ -48,7 +48,7 @@
                 </Grid>
             </Border>
 
-            <!--  Titel, Interpret, Fortschritt  -->
+            <!--  Title, artist, progress  -->
             <Grid Grid.Column="1" VerticalAlignment="Center" RowSpacing="1">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -67,7 +67,7 @@
                     Grid.Row="1"
                     FontSize="11"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text="Nicht aktiv"
+                    Text="Not active"
                     TextTrimming="CharacterEllipsis"
                     TextWrapping="NoWrap" />
                 <ProgressBar
@@ -80,7 +80,7 @@
                     Value="0" />
             </Grid>
 
-            <!--  Steuerung  -->
+            <!--  Controls  -->
             <StackPanel
                 x:Name="ControlsPanel"
                 Grid.Column="2"
@@ -90,14 +90,14 @@
                     x:Name="PreviousButton"
                     Click="OnPreviousClick"
                     Style="{StaticResource TaskbarIconButton}"
-                    ToolTipService.ToolTip="Zurück">
+                    ToolTipService.ToolTip="Previous">
                     <FontIcon FontSize="12" Glyph="&#xE892;" />
                 </Button>
                 <Button
                     x:Name="PlayPauseButton"
                     Click="OnPlayPauseClick"
                     Style="{StaticResource TaskbarIconButton}"
-                    ToolTipService.ToolTip="Abspielen / Pause">
+                    ToolTipService.ToolTip="Play / Pause">
                     <FontIcon
                         x:Name="PlayPauseIcon"
                         FontSize="14"
@@ -107,13 +107,13 @@
                     x:Name="NextButton"
                     Click="OnNextClick"
                     Style="{StaticResource TaskbarIconButton}"
-                    ToolTipService.ToolTip="Weiter">
+                    ToolTipService.ToolTip="Next">
                     <FontIcon FontSize="12" Glyph="&#xE893;" />
                 </Button>
             </StackPanel>
         </Grid>
 
-        <!--  Vertikale Taskbar: nur Play/Pause  -->
+        <!--  Vertical taskbar: play/pause only  -->
         <Button
             x:Name="VerticalPlayPauseButton"
             HorizontalAlignment="Center"

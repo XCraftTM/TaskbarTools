@@ -3,8 +3,8 @@ using System.Runtime.InteropServices;
 namespace TaskbarTools.Core.Bluetooth;
 
 /// <summary>
-/// Direkter Zugriff auf Geräte-Eigenschaften über die Configuration-Manager-API (cfgmgr32).
-/// Schnell, synchron, ohne WMI (das langsam ist und Handles leckt).
+/// Direct access to device properties via the Configuration Manager API (cfgmgr32).
+/// Fast, synchronous, no WMI (which is slow and leaks handles).
 /// </summary>
 internal static class CfgMgr32
 {
@@ -24,10 +24,10 @@ internal static class CfgMgr32
         public uint Pid = pid;
     }
 
-    /// <summary>Akkustand in Prozent (Byte). Bei Classic-Geräten am "Hands-Free AG"-Knoten, bei BLE am Geräteknoten.</summary>
+    /// <summary>Battery level in percent (byte). On the "Hands-Free AG" node for Classic devices, on the device node for BLE.</summary>
     public static readonly DEVPROPKEY BatteryLevel = new(new Guid("104EA319-6EE2-4701-BD47-8DDBF425BBE5"), 2);
 
-    /// <summary>Verbunden ja/nein (Boolean) am Geräteknoten (BTHENUM\DEV_… bzw. BTHLE\DEV_…).</summary>
+    /// <summary>Connected yes/no (boolean) on the device node (BTHENUM\DEV_… or BTHLE\DEV_…).</summary>
     public static readonly DEVPROPKEY IsConnected = new(new Guid("83DA6326-97A6-4088-9453-A1923F573B29"), 15);
 
     /// <summary>DEVPKEY_Device_FriendlyName</summary>
@@ -45,7 +45,7 @@ internal static class CfgMgr32
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
     private static extern uint CM_Get_DevNode_PropertyW(uint dnDevInst, ref DEVPROPKEY propertyKey, out uint propertyType, [Out] byte[]? propertyBuffer, ref uint propertyBufferSize, uint ulFlags);
 
-    /// <summary>Alle Geräte-Instanz-IDs eines Enumerators (z. B. "BTHENUM", "BTHLE"), auch nicht vorhandene.</summary>
+    /// <summary>All device instance IDs of an enumerator (e.g. "BTHENUM", "BTHLE"), including absent ones.</summary>
     public static IReadOnlyList<string> GetDeviceIds(string enumerator)
     {
         for (var attempt = 0; attempt < 3; attempt++)
@@ -53,7 +53,7 @@ internal static class CfgMgr32
             if (CM_Get_Device_ID_List_SizeW(out var length, enumerator, CM_GETIDLIST_FILTER_ENUMERATOR) != CR_SUCCESS) return [];
             var buffer = new char[length];
             var result = CM_Get_Device_ID_ListW(enumerator, buffer, length, CM_GETIDLIST_FILTER_ENUMERATOR);
-            if (result == CR_BUFFER_SMALL) continue; // Liste hat sich zwischendurch geändert
+            if (result == CR_BUFFER_SMALL) continue; // list changed in the meantime
             if (result != CR_SUCCESS) return [];
             return new string(buffer).Split('\0', StringSplitOptions.RemoveEmptyEntries);
         }

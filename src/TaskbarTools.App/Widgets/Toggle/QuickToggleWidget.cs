@@ -4,7 +4,7 @@ using TaskbarTools.Core.Toggles;
 
 namespace TaskbarTools.App.Widgets.Toggle;
 
-/// <summary>Ein kleiner Knopf in der Taskbar, der eine Windows-Einstellung umschaltet.</summary>
+/// <summary>A small button in the taskbar that toggles a Windows setting.</summary>
 public sealed class QuickToggleWidget(string id, QuickToggle toggle) : ITaskbarWidget
 {
     public string Id => id;
@@ -12,6 +12,8 @@ public sealed class QuickToggleWidget(string id, QuickToggle toggle) : ITaskbarW
     public string DisplayName => toggle.Name;
 
     public double PreferredWidth => 40;
+
+    public double PreferredVerticalLength => 40;
 
     public bool IsVisible => true;
 
@@ -25,8 +27,8 @@ public sealed class QuickToggleWidget(string id, QuickToggle toggle) : ITaskbarW
 
     public IReadOnlyList<WidgetAction> GetActions() =>
     [
-        new(toggle.IsOn == true ? "Ausschalten" : "Einschalten", toggle.Glyph, async () => await toggle.ToggleAsync()),
-        WidgetAction.Create("Zugehörige Windows-Einstellungen", "", () => DeviceBatteryWidget.OpenSettings(SettingsUri(toggle.Kind))),
+        new(toggle.IsOn == true ? "Turn off" : "Turn on", toggle.Glyph, async () => await toggle.ToggleAsync()),
+        WidgetAction.Create("Related Windows settings", "", () => DeviceBatteryWidget.OpenSettings(SettingsUri(toggle.Kind))),
     ];
 
     private static string SettingsUri(QuickToggleKind kind) => kind switch
@@ -38,7 +40,7 @@ public sealed class QuickToggleWidget(string id, QuickToggle toggle) : ITaskbarW
         QuickToggleKind.MicrophoneMute => "ms-settings:sound",
         QuickToggleKind.KeepAwake or QuickToggleKind.HighPerformance => "ms-settings:powersleep",
         QuickToggleKind.WindowsUpdatePause => "ms-settings:windowsupdate",
-        _ => "ms-settings:developers", // Versteckte Dateien / Dateiendungen: "Für Entwickler" → Datei-Explorer
+        _ => "ms-settings:developers", // Hidden files / file extensions: "For developers" → File Explorer
     };
 
     public void Dispose() { }

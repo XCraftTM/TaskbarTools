@@ -2,14 +2,14 @@ using System.Runtime.InteropServices;
 
 namespace TaskbarTools.Core.Toggles;
 
-/// <summary>Standard-Mikrofon stummschalten (Core Audio, IAudioEndpointVolume). "An" = stumm.</summary>
+/// <summary>Mutes the default microphone (Core Audio, IAudioEndpointVolume). "On" = muted.</summary>
 internal sealed class MicrophoneMuteToggle : QuickToggle
 {
     public override QuickToggleKind Kind => QuickToggleKind.MicrophoneMute;
 
-    public override string Name => "Mikrofon stumm";
+    public override string Name => "Mute microphone";
 
-    public override string Description => "Standard-Mikrofon stummschalten";
+    public override string Description => "Mute the default microphone";
 
     public override string Glyph => "";
 
@@ -43,7 +43,7 @@ internal sealed class MicrophoneMuteToggle : QuickToggle
         }
     });
 
-    /// <summary>Lautstärke-Steuerung des Standard-Aufnahmegeräts (Kommunikation), null wenn keins da ist.</summary>
+    /// <summary>Volume control of the default capture device (communications), null if there is none.</summary>
     private static IAudioEndpointVolume? GetEndpointVolume()
     {
         var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();

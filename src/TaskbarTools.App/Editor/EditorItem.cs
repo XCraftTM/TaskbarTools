@@ -1,6 +1,6 @@
 namespace TaskbarTools.App.Editor;
 
-/// <summary>Ein Widget als "Chip" in der nachgebauten Taskbar des Editors.</summary>
+/// <summary>A widget shown as a "chip" in the editor's mock taskbar.</summary>
 public sealed class EditorItem
 {
     public required string Id { get; init; }
@@ -9,14 +9,14 @@ public sealed class EditorItem
 
     public required string Glyph { get; init; }
 
-    /// <summary>Ausgeschaltete Widgets erscheinen blass.</summary>
+    /// <summary>Hidden widgets appear faded.</summary>
     public double Opacity { get; init; } = 1.0;
 
-    /// <summary>Breite ungefähr wie in der echten Taskbar (halber Maßstab).</summary>
+    /// <summary>Width roughly matching the real taskbar (half scale).</summary>
     public double ChipWidth { get; init; } = 96;
 
     public string ToolTip { get; init; } = string.Empty;
 
-    /// <summary>Die ListView nutzt das als Namen für Screenreader und UI Automation.</summary>
+    /// <summary>The ListView uses this as the name for screen readers and UI Automation.</summary>
     public override string ToString() => ToolTip.Length > 0 ? ToolTip : Title;
 }

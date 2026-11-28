@@ -7,7 +7,7 @@
     Unloaded="OnUnloaded">
 
     <Grid x:Name="Root" Background="Transparent">
-        <!--  Horizontal: Gerätesymbol, darunter Akku-Symbol + Prozent  -->
+        <!--  Horizontal: device icon, below it battery icon + percent  -->
         <StackPanel
             x:Name="HorizontalLayout"
             HorizontalAlignment="Center"
@@ -35,7 +35,7 @@
             </StackPanel>
         </StackPanel>
 
-        <!--  Vertikal: nur Prozent  -->
+        <!--  Vertical: percent only  -->
         <TextBlock
             x:Name="VerticalPercentText"
             HorizontalAlignment="Center"

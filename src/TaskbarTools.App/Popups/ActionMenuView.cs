@@ -5,7 +5,7 @@ using TaskbarTools.App.Widgets;
 
 namespace TaskbarTools.App.Popups;
 
-/// <summary>Rechtsklick-Menü eines Widgets: eine Liste flacher Knöpfe mit Symbol, Text und ggf. Haken.</summary>
+/// <summary>A widget's context menu: a list of flat buttons with icon, text and an optional check mark.</summary>
 public sealed partial class ActionMenuView : UserControl
 {
     private const double ItemHeight = 36;
@@ -27,7 +27,7 @@ public sealed partial class ActionMenuView : UserControl
                 {
                     Height = 1,
                     Margin = new Thickness(-4, 4, -4, 4),
-                    // Halbtransparentes Grau passt in Hell und Dunkel.
+                    // Semi-transparent gray works in both light and dark.
                     Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x33, 0x80, 0x80, 0x80)),
                 });
                 height += SeparatorHeight;

@@ -7,23 +7,23 @@ using TaskbarTools.Core.Toggles;
 
 namespace TaskbarTools.App.Widgets;
 
-/// <summary>Ein Widget-Typ, den man im Editor hinzufügen kann.</summary>
+/// <summary>A widget type that can be added in the editor.</summary>
 public sealed record WidgetTypeInfo(string Type, string Name, string Glyph, string Description, WidgetPlacement DefaultPlacement);
 
-/// <summary>Erzeugt Widgets aus ihren Einstellungen und liefert Namen/Symbole für den Editor.</summary>
+/// <summary>Creates widgets from their settings and provides names/icons for the editor.</summary>
 public static class WidgetCatalog
 {
     public static IReadOnlyList<WidgetTypeInfo> Types { get; } =
     [
-        new(WidgetTypes.Spotify, "Spotify", "", "Titel, Cover und Steuerung", WidgetPlacement.Left),
-        new(WidgetTypes.Battery, "Geräte-Akku", "", "Akku eines Bluetooth-Geräts (Kopfhörer, Maus, Tastatur, …)", WidgetPlacement.Left),
-        new(WidgetTypes.Quest, "Meta Quest", "", "Akku, Restladezeit, Wireless ADB", WidgetPlacement.Left),
-        new(WidgetTypes.Toggle, "Schnellschalter", "", "Ein Knopf für eine Windows-Einstellung", WidgetPlacement.NextToTray),
+        new(WidgetTypes.Spotify, "Spotify", "", "Title, cover and playback controls", WidgetPlacement.Left),
+        new(WidgetTypes.Battery, "Device battery", "", "Battery of a Bluetooth device (headphones, mouse, keyboard, …)", WidgetPlacement.Left),
+        new(WidgetTypes.Quest, "Meta Quest", "", "Battery, time to full, wireless ADB", WidgetPlacement.Left),
+        new(WidgetTypes.Toggle, "Quick toggle", "", "A button for a Windows setting", WidgetPlacement.NextToTray),
     ];
 
     public static WidgetTypeInfo? GetType(string type) => Types.FirstOrDefault(t => t.Type == type);
 
-    /// <summary>Erzeugt das Widget oder null, wenn der Typ hier nicht verfügbar ist (z. B. Quest ohne adb).</summary>
+    /// <summary>Creates the widget, or null if the type is not available here (e.g. Quest without adb).</summary>
     public static ITaskbarWidget? Create(WidgetInstanceSettings instance, WidgetServices services) => instance.Type switch
     {
         WidgetTypes.Spotify => new SpotifyWidget(instance.Id, services.Spotify),
@@ -33,20 +33,20 @@ public static class WidgetCatalog
         _ => null,
     };
 
-    /// <summary>Anzeigename einer Instanz, z. B. "Akku: JBL Tune 770NC" oder "Schalter: Dunkler Modus".</summary>
+    /// <summary>Display name of an instance, e.g. "Battery: JBL Tune 770NC" or "Toggle: Dark mode".</summary>
     public static string Describe(WidgetInstanceSettings instance, WidgetServices services) => instance.Type switch
     {
         WidgetTypes.Battery => instance.Get("device") is { } address && services.Bluetooth.Find(address) is { } device
             ? device.Name
             : instance.Get("device") is null
-                ? services.Bluetooth.ResolveAutomatic() is { } auto ? $"Auto: {auto.Name}" : "Akku (automatisch)"
-                : "Akku (Gerät nicht gefunden)",
-        WidgetTypes.Toggle => ParseToggle(instance) is { } kind ? QuickToggleService.Catalog.First(t => t.Kind == kind).Name : "Schalter",
-        WidgetTypes.Quest when services.Quest is null => "Meta Quest (adb fehlt)",
+                ? services.Bluetooth.ResolveAutomatic() is { } auto ? $"Auto: {auto.Name}" : "Battery (automatic)"
+                : "Battery (device not found)",
+        WidgetTypes.Toggle => ParseToggle(instance) is { } kind ? QuickToggleService.Catalog.First(t => t.Kind == kind).Name : "Toggle",
+        WidgetTypes.Quest when services.Quest is null => "Meta Quest (adb missing)",
         _ => GetType(instance.Type)?.Name ?? instance.Type,
     };
 
-    /// <summary>Symbol einer Instanz für den Editor.</summary>
+    /// <summary>Icon of an instance for the editor.</summary>
     public static string Glyph(WidgetInstanceSettings instance, WidgetServices services) => instance.Type switch
     {
         WidgetTypes.Battery => instance.Get("device") is { } address && services.Bluetooth.Find(address) is { } device

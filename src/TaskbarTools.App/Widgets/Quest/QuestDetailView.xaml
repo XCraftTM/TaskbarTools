@@ -17,7 +17,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!--  Kopfzeile  -->
+        <!--  Header  -->
         <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -44,7 +44,7 @@
             </StackPanel>
         </Grid>
 
-        <!--  Akku groß + Restzeit  -->
+        <!--  Large battery display + remaining time  -->
         <StackPanel Grid.Row="1" Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <TextBlock
@@ -74,7 +74,7 @@
                 Maximum="100" />
         </StackPanel>
 
-        <!--  Messwerte  -->
+        <!--  Readings  -->
         <Grid
             Grid.Row="2"
             ColumnSpacing="12"
@@ -89,13 +89,13 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Leistung" />
+            <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Power" />
             <TextBlock x:Name="PowerText" Grid.Column="1" FontSize="12" Text="–" />
-            <TextBlock Grid.Row="1" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Ladung" />
+            <TextBlock Grid.Row="1" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Charge" />
             <TextBlock x:Name="CapacityText" Grid.Row="1" Grid.Column="1" FontSize="12" Text="–" />
-            <TextBlock Grid.Row="2" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Temperatur" />
+            <TextBlock Grid.Row="2" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Temperature" />
             <TextBlock x:Name="TemperatureText" Grid.Row="2" Grid.Column="1" FontSize="12" Text="–" />
-            <TextBlock Grid.Row="3" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Aktualisiert" />
+            <TextBlock Grid.Row="3" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Updated" />
             <TextBlock x:Name="UpdatedText" Grid.Row="3" Grid.Column="1" FontSize="12" Text="–" />
         </Grid>
 
@@ -113,11 +113,11 @@
             <Button
                 x:Name="EnableWirelessButton"
                 Click="OnEnableWirelessClick"
-                Content="Wireless ADB aktivieren" />
+                Content="Enable wireless ADB" />
             <Button
                 x:Name="DisconnectButton"
                 Click="OnDisconnectClick"
-                Content="WLAN trennen" />
+                Content="Disconnect Wi-Fi" />
         </StackPanel>
     </Grid>
 </UserControl>

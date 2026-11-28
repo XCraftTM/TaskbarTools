@@ -7,8 +7,8 @@ using TaskbarTools.Core.Toggles;
 namespace TaskbarTools.App.Widgets;
 
 /// <summary>
-/// Gemeinsame Dienste, die mehrere Widget-Instanzen teilen (z. B. ein Bluetooth-Monitor für alle Akku-Widgets).
-/// Gehören der App, nicht den Widgets – Widgets werden bei jeder Änderung im Editor neu erzeugt.
+/// Services shared by several widget instances (e.g. one Bluetooth monitor for all battery widgets).
+/// Owned by the app, not the widgets – widgets are recreated on every change in the editor.
 /// </summary>
 public sealed class WidgetServices(
     SettingsStore settings,
@@ -25,6 +25,6 @@ public sealed class WidgetServices(
 
     public QuickToggleService Toggles { get; } = toggles;
 
-    /// <summary>Null, wenn adb.exe nicht gefunden wurde.</summary>
+    /// <summary>Null if adb.exe was not found.</summary>
     public QuestService? Quest { get; } = quest;
 }

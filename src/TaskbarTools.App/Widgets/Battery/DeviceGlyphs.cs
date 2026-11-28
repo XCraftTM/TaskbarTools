@@ -2,7 +2,7 @@ using TaskbarTools.Core.Bluetooth;
 
 namespace TaskbarTools.App.Widgets.Battery;
 
-/// <summary>Segoe-Fluent-Icons pro Geräteart.</summary>
+/// <summary>Segoe Fluent Icons per device kind.</summary>
 public static class DeviceGlyphs
 {
     public static string For(DeviceKind kind) => kind switch
@@ -20,18 +20,18 @@ public static class DeviceGlyphs
 
     public static string Label(DeviceKind kind) => kind switch
     {
-        DeviceKind.Headphones => "Kopfhörer",
-        DeviceKind.Speaker => "Lautsprecher",
-        DeviceKind.Mouse => "Maus",
-        DeviceKind.Keyboard => "Tastatur",
+        DeviceKind.Headphones => "Headphones",
+        DeviceKind.Speaker => "Speaker",
+        DeviceKind.Mouse => "Mouse",
+        DeviceKind.Keyboard => "Keyboard",
         DeviceKind.Gamepad => "Controller",
-        DeviceKind.Phone => "Handy",
-        DeviceKind.Pen => "Stift",
-        DeviceKind.Watch => "Uhr",
-        _ => "Bluetooth-Gerät",
+        DeviceKind.Phone => "Phone",
+        DeviceKind.Pen => "Pen",
+        DeviceKind.Watch => "Watch",
+        _ => "Bluetooth device",
     };
 
-    /// <summary>Akku-Symbole: Battery0 (E850) … Battery9 (E859), Battery10 (E83F).</summary>
+    /// <summary>Battery icons: Battery0 (E850) … Battery9 (E859), Battery10 (E83F).</summary>
     public static string Battery(int? percent)
     {
         if (percent is null) return "";

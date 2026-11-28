@@ -7,13 +7,13 @@ using Windows.Graphics;
 namespace TaskbarTools.App.Popups;
 
 /// <summary>
-/// Hält höchstens ein offenes Popup (Details oder Menü). Ein zweiter Klick auf dasselbe Widget schließt es wieder.
+/// Keeps at most one popup open (details or menu). A second click on the same widget closes it again.
 /// </summary>
 public sealed class PopupService
 {
     /// <summary>
-    /// Ein Klick aufs Widget lässt das offene Popup schon beim Drücken den Fokus verlieren (und schließen).
-    /// Das Loslassen kommt kurz danach – in diesem Fenster wird nicht sofort neu geöffnet.
+    /// Clicking the widget makes the open popup lose focus (and close) as soon as the button is pressed.
+    /// The release follows shortly after – within this window the popup is not reopened right away.
     /// </summary>
     private static readonly TimeSpan ReopenGuard = TimeSpan.FromMilliseconds(500);
 
@@ -68,7 +68,7 @@ public sealed class PopupService
         }
         catch (Exception ex)
         {
-            Log.Error($"Popup '{key}' konnte nicht geöffnet werden", ex);
+            Log.Error($"Could not open popup '{key}'", ex);
         }
     }
 
@@ -82,7 +82,7 @@ public sealed class PopupService
         }
         catch (Exception ex)
         {
-            Log.Error($"Aktion '{action.Text}' fehlgeschlagen", ex);
+            Log.Error($"Action '{action.Text}' failed", ex);
         }
     }
 }

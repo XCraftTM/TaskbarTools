@@ -3,13 +3,13 @@ using TaskbarTools.Core.Diagnostics;
 
 namespace TaskbarTools.Core;
 
-/// <summary>Start mit Windows über HKCU\…\Run (kein Admin nötig).</summary>
+/// <summary>Start with Windows via HKCU\…\Run (no admin rights required).</summary>
 public static class Autostart
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName = AppPaths.AppName;
 
-    /// <summary>Eingetragener Pfad oder null.</summary>
+    /// <summary>Registered path, or null.</summary>
     public static string? RegisteredPath
     {
         get
@@ -26,7 +26,7 @@ public static class Autostart
         }
     }
 
-    /// <summary>Ob genau diese exe beim Anmelden gestartet wird.</summary>
+    /// <summary>Whether exactly this exe is started at sign-in.</summary>
     public static bool IsEnabledFor(string exePath) =>
         RegisteredPath is { } path && string.Equals(Path.GetFullPath(path), Path.GetFullPath(exePath), StringComparison.OrdinalIgnoreCase);
 
@@ -36,11 +36,11 @@ public static class Autostart
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);
             key.SetValue(ValueName, $"\"{exePath}\"");
-            Log.Info($"Autostart aktiviert: {exePath}");
+            Log.Info($"Autostart enabled: {exePath}");
         }
         catch (Exception ex)
         {
-            Log.Error("Autostart konnte nicht aktiviert werden", ex);
+            Log.Error("Could not enable autostart", ex);
         }
     }
 
@@ -50,11 +50,11 @@ public static class Autostart
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
             key?.DeleteValue(ValueName, throwOnMissingValue: false);
-            Log.Info("Autostart deaktiviert.");
+            Log.Info("Autostart disabled.");
         }
         catch (Exception ex)
         {
-            Log.Error("Autostart konnte nicht deaktiviert werden", ex);
+            Log.Error("Could not disable autostart", ex);
         }
     }
 }

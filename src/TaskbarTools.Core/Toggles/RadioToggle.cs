@@ -2,7 +2,7 @@ using Windows.Devices.Radios;
 
 namespace TaskbarTools.Core.Toggles;
 
-/// <summary>Bluetooth- bzw. WLAN-Funk an/aus über Windows.Devices.Radios (wie im Info-Center).</summary>
+/// <summary>Bluetooth or Wi-Fi radio on/off via Windows.Devices.Radios (like in the Action Center).</summary>
 internal sealed class RadioToggle(QuickToggleKind kind) : QuickToggle, IDisposable
 {
     private Radio? _radio;
@@ -10,9 +10,9 @@ internal sealed class RadioToggle(QuickToggleKind kind) : QuickToggle, IDisposab
 
     public override QuickToggleKind Kind => kind;
 
-    public override string Name => kind == QuickToggleKind.Bluetooth ? "Bluetooth" : "WLAN";
+    public override string Name => kind == QuickToggleKind.Bluetooth ? "Bluetooth" : "Wi-Fi";
 
-    public override string Description => kind == QuickToggleKind.Bluetooth ? "Bluetooth-Funk an/aus" : "WLAN-Funk an/aus";
+    public override string Description => kind == QuickToggleKind.Bluetooth ? "Turn the Bluetooth radio on/off" : "Turn the Wi-Fi radio on/off";
 
     public override string Glyph => kind == QuickToggleKind.Bluetooth ? "" : "";
 

@@ -20,7 +20,7 @@
     </UserControl.Resources>
 
     <Grid Padding="16">
-        <!--  Spotify läuft  -->
+        <!--  Spotify is running  -->
         <Grid x:Name="PlayingPanel" RowSpacing="12">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -73,7 +73,7 @@
                 </StackPanel>
             </Grid>
 
-            <!--  Fortschritt  -->
+            <!--  Progress  -->
             <Grid Grid.Row="1" ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -98,7 +98,7 @@
                     Text="0:00" />
             </Grid>
 
-            <!--  Steuerung  -->
+            <!--  Controls  -->
             <StackPanel
                 Grid.Row="2"
                 HorizontalAlignment="Center"
@@ -108,7 +108,7 @@
                     x:Name="ShuffleButton"
                     Click="OnShuffleClick"
                     Style="{StaticResource ControlButton}"
-                    ToolTipService.ToolTip="Zufallswiedergabe">
+                    ToolTipService.ToolTip="Shuffle">
                     <FontIcon
                         x:Name="ShuffleIcon"
                         FontSize="14"
@@ -118,7 +118,7 @@
                     x:Name="PreviousButton"
                     Click="OnPreviousClick"
                     Style="{StaticResource ControlButton}"
-                    ToolTipService.ToolTip="Zurück">
+                    ToolTipService.ToolTip="Previous">
                     <FontIcon FontSize="14" Glyph="&#xE892;" />
                 </Button>
                 <Button
@@ -129,7 +129,7 @@
                     Height="44"
                     Padding="0"
                     CornerRadius="22"
-                    ToolTipService.ToolTip="Abspielen / Pause">
+                    ToolTipService.ToolTip="Play / Pause">
                     <FontIcon
                         x:Name="PlayPauseIcon"
                         FontSize="16"
@@ -139,14 +139,14 @@
                     x:Name="NextButton"
                     Click="OnNextClick"
                     Style="{StaticResource ControlButton}"
-                    ToolTipService.ToolTip="Weiter">
+                    ToolTipService.ToolTip="Next">
                     <FontIcon FontSize="14" Glyph="&#xE893;" />
                 </Button>
                 <Button
                     x:Name="RepeatButton"
                     Click="OnRepeatClick"
                     Style="{StaticResource ControlButton}"
-                    ToolTipService.ToolTip="Wiederholen">
+                    ToolTipService.ToolTip="Repeat">
                     <FontIcon
                         x:Name="RepeatIcon"
                         FontSize="14"
@@ -155,7 +155,7 @@
             </StackPanel>
         </Grid>
 
-        <!--  Spotify läuft nicht  -->
+        <!--  Spotify is not running  -->
         <StackPanel
             x:Name="IdlePanel"
             HorizontalAlignment="Center"
@@ -169,11 +169,11 @@
             <TextBlock
                 HorizontalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="Spotify ist nicht aktiv" />
+                Text="Spotify is not active" />
             <Button
                 HorizontalAlignment="Center"
                 Click="OnLaunchClick"
-                Content="Spotify starten"
+                Content="Start Spotify"
                 Style="{StaticResource AccentButtonStyle}" />
         </StackPanel>
     </Grid>

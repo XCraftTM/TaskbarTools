@@ -2,7 +2,7 @@ using Windows.UI;
 
 namespace TaskbarTools.App.Widgets.Battery;
 
-/// <summary>Warnfarben für Akkustände (Werte von SystemFillColorCritical/Caution aus WinUI).</summary>
+/// <summary>Warning colors for battery levels (values of SystemFillColorCritical/Caution from WinUI).</summary>
 internal static class BatteryColors
 {
     public const int LowThreshold = 20;
@@ -13,7 +13,7 @@ internal static class BatteryColors
     private static readonly Color CautionLight = Color.FromArgb(255, 0x9D, 0x5D, 0x00);
     private static readonly Color CautionDark = Color.FromArgb(255, 0xFC, 0xE1, 0x00);
 
-    /// <summary>Warnfarbe oder null (= normale Textfarbe).</summary>
+    /// <summary>Warning color, or null (= normal text color).</summary>
     public static Color? For(int? percent, bool isActive, bool isDark)
     {
         if (!isActive || percent is null) return null;

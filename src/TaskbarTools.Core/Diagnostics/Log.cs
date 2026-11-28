@@ -5,7 +5,7 @@ using System.Text;
 namespace TaskbarTools.Core.Diagnostics;
 
 /// <summary>
-/// Minimaler, thread-sicherer Datei-Logger. Eine Datei pro Tag, alte Dateien (> 14 Tage) werden beim Start gelöscht.
+/// Minimal, thread-safe file logger. One file per day; old files (> 14 days) are deleted on startup.
 /// </summary>
 public static class Log
 {
@@ -40,7 +40,7 @@ public static class Log
         }
         catch
         {
-            // Logging darf die App nie zum Absturz bringen.
+            // Logging must never crash the app.
         }
     }
 
@@ -55,7 +55,7 @@ public static class Log
         }
         catch
         {
-            // ignorieren
+            // ignore
         }
     }
 }

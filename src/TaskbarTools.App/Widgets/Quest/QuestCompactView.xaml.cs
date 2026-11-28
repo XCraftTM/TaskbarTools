@@ -53,11 +53,11 @@ public sealed partial class QuestCompactView : UserControl, IOrientationAware
 
         var charging = battery?.IsCharging == true;
         ChargingIcon.Visibility = charging ? Visibility.Visible : Visibility.Collapsed;
-        SubText.Text = state.IsUnauthorized ? "Erlauben?"
-            : state.Wireless == WirelessAdbStatus.Working ? "WLAN …"
-            : charging && battery!.Level >= 100 ? "voll"
+        SubText.Text = state.IsUnauthorized ? "Allow?"
+            : state.Wireless == WirelessAdbStatus.Working ? "Wi-Fi …"
+            : charging && battery!.Level >= 100 ? "full"
             : charging && battery!.TimeToFull is { } eta ? QuestFormat.Duration(eta)
-            : charging ? "lädt"
+            : charging ? "charging"
             : QuestFormat.Connection(state);
 
         var color = charging ? null : BatteryColors.For(percent, state.IsConnected, ActualTheme == ElementTheme.Dark);
@@ -69,14 +69,14 @@ public sealed partial class QuestCompactView : UserControl, IOrientationAware
 
     private static string BuildTooltip(QuestState state)
     {
-        if (state.IsUnauthorized) return $"{state.Model}: USB-Debugging in der Brille erlauben";
+        if (state.IsUnauthorized) return $"{state.Model}: allow USB debugging in the headset";
         var lines = new List<string> { $"{state.Model} · {QuestFormat.Connection(state)}" };
         if (state.Battery is { } battery)
         {
-            lines.Add(battery.IsCharging && battery.Level >= 100 ? "Akku 100 % · voll geladen"
+            lines.Add(battery.IsCharging && battery.Level >= 100 ? "Battery 100 % · fully charged"
                 : battery.IsCharging && battery.TimeToFull is { } eta
-                ? $"Akku {battery.Level} % · voll in ~{QuestFormat.Duration(eta)}"
-                : $"Akku {battery.Level} %");
+                ? $"Battery {battery.Level} % · full in ~{QuestFormat.Duration(eta)}"
+                : $"Battery {battery.Level} %");
         }
         if (!string.IsNullOrEmpty(state.StatusMessage)) lines.Add(state.StatusMessage);
         return string.Join(Environment.NewLine, lines);

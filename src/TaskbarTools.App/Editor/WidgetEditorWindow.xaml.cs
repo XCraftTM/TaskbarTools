@@ -15,9 +15,9 @@ using WinUIEx;
 namespace TaskbarTools.App.Editor;
 
 /// <summary>
-/// Visueller Widget-Editor: eine nachgebaute Taskbar mit den drei Bereichen der Library
-/// (ganz links, neben Start, neben dem Infobereich). Widgets lassen sich per Drag &amp; Drop
-/// verschieben, über die Palette hinzufügen und im Eigenschaften-Bereich konfigurieren oder entfernen.
+/// Visual widget editor: a mock taskbar with the library's three areas
+/// (far left, next to Start, next to the notification area). Widgets can be moved by drag &amp; drop,
+/// added from the palette, and configured or removed in the properties pane.
 /// </summary>
 public sealed partial class WidgetEditorWindow : Window
 {
@@ -53,9 +53,9 @@ public sealed partial class WidgetEditorWindow : Window
             zone.DragItemsCompleted += OnDragItemsCompleted;
             zone.SelectionChanged += OnSelectionChanged;
         }
-        AutomationProperties.SetName(LeftZone, "Bereich ganz links");
-        AutomationProperties.SetName(StartZone, "Bereich neben dem Startknopf");
-        AutomationProperties.SetName(TrayZone, "Bereich neben dem Infobereich");
+        AutomationProperties.SetName(LeftZone, "Far left area");
+        AutomationProperties.SetName(StartZone, "Area next to Start");
+        AutomationProperties.SetName(TrayZone, "Area next to notification area");
 
         BuildPalette();
         LoadItems();
@@ -66,11 +66,11 @@ public sealed partial class WidgetEditorWindow : Window
 
     private WidgetServices Services => _manager.Services;
 
-    // ── Taskbar-Abbild ───────────────────────────────────────────────────────
+    // ── Taskbar mock ─────────────────────────────────────────────────────────
 
     private void OnLayoutChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(() =>
     {
-        // Während eines Ziehvorgangs nicht dazwischenfunken; danach wird ohnehin neu geladen.
+        // Don't interfere during a drag; it reloads afterwards anyway.
         if (_dragItem is null) LoadItems();
     });
 
@@ -86,7 +86,7 @@ public sealed partial class WidgetEditorWindow : Window
                 zone.Value.Items.Add(CreateItem(instance));
             }
 
-            // Auswahl wiederherstellen.
+            // Restore the selection.
             foreach (var (zone, (items, _)) in _zones)
             {
                 zone.SelectedItem = items.FirstOrDefault(i => i.Id == _selectedId);
@@ -115,7 +115,7 @@ public sealed partial class WidgetEditorWindow : Window
                 WidgetTypes.Toggle => 150,
                 _ => 180,
             },
-            ToolTip = $"{typeName}: {title}{(instance.Enabled ? string.Empty : " (ausgeblendet)")}",
+            ToolTip = $"{typeName}: {title}{(instance.Enabled ? string.Empty : " (hidden)")}",
         };
     }
 
@@ -134,7 +134,7 @@ public sealed partial class WidgetEditorWindow : Window
     }
 
     /// <summary>
-    /// Nur für das Ziehen <b>zwischen</b> Bereichen – innerhalb eines Bereichs sortiert die ListView selbst um.
+    /// Only for dragging <b>between</b> areas – within an area the ListView reorders by itself.
     /// </summary>
     private void OnDrop(object sender, DragEventArgs e)
     {
@@ -149,7 +149,7 @@ public sealed partial class WidgetEditorWindow : Window
         targetItems.Insert(Math.Min(index, targetItems.Count), _dragItem);
         e.Handled = true;
 
-        // DragItemsCompleted kommt nicht zuverlässig, wenn das Element die Quelle verlassen hat.
+        // DragItemsCompleted is not raised reliably once the item has left the source.
         CommitArrangement();
     }
 
@@ -158,7 +158,7 @@ public sealed partial class WidgetEditorWindow : Window
         if (_dragItem is not null) CommitArrangement();
     }
 
-    /// <summary>Position zwischen den Chips: vor dem ersten Chip, dessen Mitte rechts vom Mauszeiger liegt.</summary>
+    /// <summary>Position between chips: before the first chip whose center is right of the pointer.</summary>
     private static int InsertionIndex(ListView list, Point position)
     {
         for (var i = 0; i < list.Items.Count; i++)
@@ -185,7 +185,7 @@ public sealed partial class WidgetEditorWindow : Window
         _manager.ApplyArrangement(arrangement);
     }
 
-    // ── Auswahl und Eigenschaften ────────────────────────────────────────────
+    // ── Selection and properties ─────────────────────────────────────────────
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -208,7 +208,7 @@ public sealed partial class WidgetEditorWindow : Window
         {
             PropertiesPanel.Children.Add(new TextBlock
             {
-                Text = "Wähle ein Widget in der Taskbar oben aus, um es einzustellen – oder füge über die Knöpfe oben ein neues hinzu.",
+                Text = "Select a widget in the taskbar above to configure it – or add a new one with the buttons above.",
                 Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
                 TextWrapping = TextWrapping.Wrap,
             });
@@ -218,7 +218,7 @@ public sealed partial class WidgetEditorWindow : Window
         var id = instance.Id;
         var typeInfo = WidgetCatalog.GetType(instance.Type);
 
-        // Kopf
+        // Header
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         header.Children.Add(new FontIcon { Glyph = WidgetCatalog.Glyph(instance, Services), FontSize = 24 });
         var titles = new StackPanel();
@@ -231,27 +231,27 @@ public sealed partial class WidgetEditorWindow : Window
         header.Children.Add(titles);
         PropertiesPanel.Children.Add(header);
 
-        // Anzeigen
-        var enabled = new ToggleSwitch { Header = "Anzeigen", IsOn = instance.Enabled };
+        // Show
+        var enabled = new ToggleSwitch { Header = "Show", IsOn = instance.Enabled };
         enabled.Toggled += async (_, _) => await _manager.SetEnabledAsync(id, enabled.IsOn);
         PropertiesPanel.Children.Add(enabled);
 
-        // Typabhängig
+        // Type-specific
         if (instance.Type == WidgetTypes.Battery) PropertiesPanel.Children.Add(DeviceChoice(instance));
         if (instance.Type == WidgetTypes.Toggle) PropertiesPanel.Children.Add(ToggleChoice(instance));
 
-        // Bereich und Monitore
+        // Area and monitors
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
-        row.Children.Add(Choice("Bereich", instance.Placement,
-            [(WidgetPlacement.Left, "Ganz links"), (WidgetPlacement.NextToStart, "Neben dem Startknopf"), (WidgetPlacement.NextToTray, "Neben dem Infobereich")],
-            value => _manager.Update(id, i => i.Placement = value, "Bereich geändert")));
-        row.Children.Add(Choice("Monitore", instance.Monitors,
-            [(WidgetMonitors.All, "Alle Monitore"), (WidgetMonitors.PrimaryOnly, "Nur Hauptmonitor"), (WidgetMonitors.SecondaryOnly, "Nur Nebenmonitore")],
-            value => _manager.Update(id, i => i.Monitors = value, "Monitore geändert")));
+        row.Children.Add(Choice("Area", instance.Placement,
+            [(WidgetPlacement.Left, "Far left"), (WidgetPlacement.NextToStart, "Next to Start"), (WidgetPlacement.NextToTray, "Next to notification area")],
+            value => _manager.Update(id, i => i.Placement = value, "area changed")));
+        row.Children.Add(Choice("Monitors", instance.Monitors,
+            [(WidgetMonitors.All, "All monitors"), (WidgetMonitors.PrimaryOnly, "Primary monitor only"), (WidgetMonitors.SecondaryOnly, "Secondary monitors only")],
+            value => _manager.Update(id, i => i.Monitors = value, "monitors changed")));
         PropertiesPanel.Children.Add(row);
 
-        // Entfernen
-        var remove = new Button { Content = "Widget entfernen", Margin = new Thickness(0, 8, 0, 0) };
+        // Remove
+        var remove = new Button { Content = "Remove widget", Margin = new Thickness(0, 8, 0, 0) };
         remove.Click += (_, _) =>
         {
             _selectedId = null;
@@ -262,11 +262,11 @@ public sealed partial class WidgetEditorWindow : Window
 
     private ComboBox DeviceChoice(WidgetInstanceSettings instance)
     {
-        var combo = new ComboBox { Header = "Gerät", MinWidth = 320 };
+        var combo = new ComboBox { Header = "Device", MinWidth = 320 };
         var current = instance.Get("device") ?? string.Empty;
-        var choices = new List<(string Address, string Label)> { (string.Empty, "Automatisch (verbundener Kopfhörer)") };
-        choices.AddRange(Services.Bluetooth.Devices.Select(d => (d.Address, $"{d.Name} – {DeviceGlyphs.Label(d.Kind)}{(d.IsConnected ? string.Empty : " (getrennt)")}")));
-        if (current.Length > 0 && choices.All(c => c.Address != current)) choices.Add((current, $"{current} (nicht gefunden)"));
+        var choices = new List<(string Address, string Label)> { (string.Empty, "Automatic (connected headphones)") };
+        choices.AddRange(Services.Bluetooth.Devices.Select(d => (d.Address, $"{d.Name} – {DeviceGlyphs.Label(d.Kind)}{(d.IsConnected ? string.Empty : " (disconnected)")}")));
+        if (current.Length > 0 && choices.All(c => c.Address != current)) choices.Add((current, $"{current} (not found)"));
 
         foreach (var (address, label) in choices)
         {
@@ -283,14 +283,14 @@ public sealed partial class WidgetEditorWindow : Window
             {
                 if (address.Length == 0) i.Config.Remove("device");
                 else i.Config["device"] = address;
-            }, "Gerät geändert");
+            }, "device changed");
         };
         return combo;
     }
 
     private ComboBox ToggleChoice(WidgetInstanceSettings instance)
     {
-        var combo = new ComboBox { Header = "Schalter", MinWidth = 320 };
+        var combo = new ComboBox { Header = "Toggle", MinWidth = 320 };
         var current = WidgetCatalog.ParseToggle(instance);
         foreach (var toggle in QuickToggleService.Catalog)
         {
@@ -302,7 +302,7 @@ public sealed partial class WidgetEditorWindow : Window
         var id = instance.Id;
         combo.SelectionChanged += (_, _) =>
         {
-            if (combo.SelectedItem is ComboBoxItem { Tag: string kind }) _manager.Update(id, i => i.Config["toggle"] = kind, "Schalter geändert");
+            if (combo.SelectedItem is ComboBoxItem { Tag: string kind }) _manager.Update(id, i => i.Config["toggle"] = kind, "toggle changed");
         };
         return combo;
     }
@@ -327,7 +327,7 @@ public sealed partial class WidgetEditorWindow : Window
 
     private void BuildPalette()
     {
-        PalettePanel.Children.Add(new TextBlock { Text = "Hinzufügen:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
+        PalettePanel.Children.Add(new TextBlock { Text = "Add:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
 
         foreach (var type in WidgetCatalog.Types)
         {
@@ -337,7 +337,7 @@ public sealed partial class WidgetEditorWindow : Window
 
             var button = new Button { Content = content };
             ToolTipService.SetToolTip(button, type.Description);
-            AutomationProperties.SetName(button, $"{type.Name} hinzufügen");
+            AutomationProperties.SetName(button, $"Add {type.Name}");
 
             switch (type.Type)
             {
@@ -349,7 +349,7 @@ public sealed partial class WidgetEditorWindow : Window
                     break;
                 case WidgetTypes.Quest when Services.Quest is null:
                     button.IsEnabled = false;
-                    ToolTipService.SetToolTip(button, "adb.exe wurde nicht gefunden (winget install Google.PlatformTools)");
+                    ToolTipService.SetToolTip(button, "adb.exe was not found (winget install Google.PlatformTools)");
                     break;
                 default:
                     button.Click += (_, _) => AddWidget(type, null);
@@ -359,14 +359,14 @@ public sealed partial class WidgetEditorWindow : Window
         }
     }
 
-    /// <summary>Geräteliste wird bei jedem Öffnen neu gebaut, damit neu gekoppelte Geräte auftauchen.</summary>
+    /// <summary>The device list is rebuilt on every open so newly paired devices show up.</summary>
     private MenuFlyout DeviceFlyout(WidgetTypeInfo type)
     {
         var flyout = new MenuFlyout();
         flyout.Opening += (_, _) =>
         {
             flyout.Items.Clear();
-            var auto = new MenuFlyoutItem { Text = "Automatisch (verbundener Kopfhörer)", Icon = new FontIcon { Glyph = "" } };
+            var auto = new MenuFlyoutItem { Text = "Automatic (connected headphones)", Icon = new FontIcon { Glyph = "" } };
             auto.Click += (_, _) => AddWidget(type, null);
             flyout.Items.Add(auto);
             flyout.Items.Add(new MenuFlyoutSeparator());
@@ -374,7 +374,7 @@ public sealed partial class WidgetEditorWindow : Window
             var devices = Services.Bluetooth.Devices;
             if (devices.Count == 0)
             {
-                flyout.Items.Add(new MenuFlyoutItem { Text = "Keine gekoppelten Geräte mit Akkuanzeige", IsEnabled = false });
+                flyout.Items.Add(new MenuFlyoutItem { Text = "No paired devices that report battery level", IsEnabled = false });
             }
             foreach (var device in devices)
             {

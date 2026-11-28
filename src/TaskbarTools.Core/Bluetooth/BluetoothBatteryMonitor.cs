@@ -5,10 +5,10 @@ using Windows.Devices.Bluetooth;
 
 namespace TaskbarTools.Core.Bluetooth;
 
-/// <summary>Ein gekoppeltes Bluetooth-Gerät, das einen Akkustand meldet.</summary>
+/// <summary>A paired Bluetooth device that reports a battery level.</summary>
 public sealed record BatteryDevice
 {
-    /// <summary>Bluetooth-Adresse, 12 Hex-Zeichen in Großbuchstaben.</summary>
+    /// <summary>Bluetooth address, 12 uppercase hex characters.</summary>
     public required string Address { get; init; }
 
     public required string Name { get; init; }
@@ -17,27 +17,27 @@ public sealed record BatteryDevice
 
     public bool IsConnected { get; init; }
 
-    /// <summary>Akku in Prozent. Bei getrenntem Gerät der zuletzt bekannte Wert.</summary>
+    /// <summary>Battery in percent. For a disconnected device, the last known value.</summary>
     public int? BatteryPercent { get; init; }
 
     public DeviceKind Kind { get; init; }
 }
 
 /// <summary>
-/// Überwacht Akkustand und Verbindung <b>aller</b> gekoppelten Bluetooth-Geräte, die einen Akku melden.
+/// Monitors battery level and connection state of <b>all</b> paired Bluetooth devices that report a battery.
 /// <list type="bullet">
-/// <item>Classic (Kopfhörer per HFP): Akku am "Hands-Free AG"-Knoten (BTHENUM\{0000111E-…}), Verbindung am Geräteknoten BTHENUM\DEV_&lt;MAC&gt;.</item>
-/// <item>BLE (Maus, Tastatur, Controller, …): beides am Knoten BTHLE\DEV_&lt;MAC&gt;.</item>
+/// <item>Classic (headphones via HFP): battery on the "Hands-Free AG" node (BTHENUM\{0000111E-…}), connection on the device node BTHENUM\DEV_&lt;MAC&gt;.</item>
+/// <item>BLE (mouse, keyboard, controller, …): both on the node BTHLE\DEV_&lt;MAC&gt;.</item>
 /// </list>
-/// Verbindungswechsel kommen sofort über WinRT-Events, der Akku wird zusätzlich alle 30 s gelesen.
-/// Die Geräteart (für das Symbol) kommt aus Geräteklasse bzw. BLE-Appearance, notfalls aus dem Namen.
+/// Connection changes arrive immediately via WinRT events; the battery is additionally polled every 30 s.
+/// The device kind (for the icon) comes from the device class or BLE appearance, falling back to the name.
 /// </summary>
 public sealed partial class BluetoothBatteryMonitor : IDisposable
 {
     private const string HandsFreeAudioGatewayUuid = "{0000111E-0000-1000-8000-00805F9B34FB}";
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(30);
 
-    // Nach dem Verbinden meldet ein Gerät seinen Akku erst nach ein paar Sekunden.
+    // After connecting, a device only reports its battery after a few seconds.
     private static readonly TimeSpan[] RefreshAfterConnect = [TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30)];
 
     private readonly Lock _lock = new();
@@ -53,12 +53,12 @@ public sealed partial class BluetoothBatteryMonitor : IDisposable
 
     public IReadOnlyList<BatteryDevice> Devices { get; private set; } = [];
 
-    /// <summary>Wird auf einem Hintergrund-Thread ausgelöst.</summary>
+    /// <summary>Raised on a background thread.</summary>
     public event EventHandler? Changed;
 
     public BatteryDevice? Find(string address) => Devices.FirstOrDefault(d => d.Address.Equals(address, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>"Automatisch": verbundener Kopfhörer, sonst irgendein Kopfhörer, sonst ein verbundenes Gerät.</summary>
+    /// <summary>"Automatic": connected headphones, otherwise any headphones, otherwise a connected device.</summary>
     public BatteryDevice? ResolveAutomatic()
     {
         var devices = Devices;
@@ -68,7 +68,7 @@ public sealed partial class BluetoothBatteryMonitor : IDisposable
                ?? devices.FirstOrDefault();
     }
 
-    /// <summary>Sofort neu lesen.</summary>
+    /// <summary>Re-read immediately.</summary>
     public void Refresh()
     {
         if (_disposed) return;
@@ -90,14 +90,14 @@ public sealed partial class BluetoothBatteryMonitor : IDisposable
                 var old = oldDevices.FirstOrDefault(d => d.Address == device.Address);
                 if (old is null || old.IsConnected != device.IsConnected)
                 {
-                    Log.Info($"Bluetooth '{device.Name}' ({device.Kind}): {(device.IsConnected ? "verbunden" : "getrennt")}, Akku {device.BatteryPercent?.ToString() ?? "?"} %");
+                    Log.Info($"Bluetooth '{device.Name}' ({device.Kind}): {(device.IsConnected ? "connected" : "disconnected")}, battery {device.BatteryPercent?.ToString() ?? "?"} %");
                 }
             }
             Changed?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {
-            Log.Warn("Bluetooth-Geräte konnten nicht gelesen werden", ex);
+            Log.Warn("Could not read Bluetooth devices", ex);
         }
     }
 
@@ -106,7 +106,7 @@ public sealed partial class BluetoothBatteryMonitor : IDisposable
         var result = new List<BatteryDevice>();
         var classicIds = CfgMgr32.GetDeviceIds("BTHENUM");
 
-        // Classic: Kopfhörer melden den Akku über das Freisprechprofil.
+        // Classic: headphones report the battery via the hands-free profile.
         foreach (var id in classicIds)
         {
             if (!id.Contains(HandsFreeAudioGatewayUuid, StringComparison.OrdinalIgnoreCase)) continue;
@@ -126,7 +126,7 @@ public sealed partial class BluetoothBatteryMonitor : IDisposable
             result.Add(CreateDevice(address, name ?? address, isLowEnergy: false, connected, battery));
         }
 
-        // BLE: Akku und Verbindung am Geräteknoten.
+        // BLE: battery and connection on the device node.
         foreach (var id in CfgMgr32.GetDeviceIds("BTHLE"))
         {
             var match = DeviceNodeAddressRegex().Match(id);
@@ -152,7 +152,7 @@ public sealed partial class BluetoothBatteryMonitor : IDisposable
         Kind = _kinds.TryGetValue(address, out var kind) ? kind : DeviceKindClassifier.FromName(name),
     };
 
-    /// <summary>Geräteart bestimmen und Verbindungs-Events abonnieren (einmal pro Gerät).</summary>
+    /// <summary>Determine the device kind and subscribe to connection events (once per device).</summary>
     private async Task WatchAsync(BatteryDevice device)
     {
         if (!_watchers.TryAdd(device.Address, NullDisposable.Instance)) return;
@@ -176,13 +176,13 @@ public sealed partial class BluetoothBatteryMonitor : IDisposable
                 _watchers[device.Address] = classic;
             }
 
-            // Geräteart ist jetzt bekannt – Liste damit aktualisieren.
+            // The device kind is known now – update the list with it.
             Refresh();
         }
         catch (Exception ex)
         {
-            // Kein Beinbruch: Dann greift nur das regelmäßige Abfragen, und die Art kommt aus dem Namen.
-            Log.Warn($"Bluetooth-Details für {device.Name} nicht verfügbar", ex);
+            // Not a big deal: only regular polling applies then, and the kind comes from the name.
+            Log.Warn($"Bluetooth details not available for {device.Name}", ex);
         }
     }
 
@@ -198,11 +198,11 @@ public sealed partial class BluetoothBatteryMonitor : IDisposable
     private static string? FindDeviceNodeId(IReadOnlyList<string> ids, string enumerator, string address) =>
         ids.FirstOrDefault(id => id.StartsWith($@"{enumerator}\DEV_{address}\", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Dienst-Knoten enden auf "…&amp;&lt;MAC&gt;_C00000000".</summary>
+    /// <summary>Service nodes end with "…&amp;&lt;MAC&gt;_C00000000".</summary>
     [GeneratedRegex(@"([0-9A-F]{12})_C[0-9A-F]+$", RegexOptions.IgnoreCase)]
     private static partial Regex ServiceNodeAddressRegex();
 
-    /// <summary>Geräteknoten: "BTHLE\DEV_&lt;MAC&gt;\…" bzw. "BTHENUM\DEV_&lt;MAC&gt;\…".</summary>
+    /// <summary>Device nodes: "BTHLE\DEV_&lt;MAC&gt;\…" or "BTHENUM\DEV_&lt;MAC&gt;\…".</summary>
     [GeneratedRegex(@"\\DEV_([0-9A-F]{12})\\", RegexOptions.IgnoreCase)]
     private static partial Regex DeviceNodeAddressRegex();
 

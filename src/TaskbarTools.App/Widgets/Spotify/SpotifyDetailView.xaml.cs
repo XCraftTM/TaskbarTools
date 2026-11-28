@@ -7,13 +7,13 @@ using TaskbarTools.Core.Media;
 
 namespace TaskbarTools.App.Widgets.Spotify;
 
-/// <summary>Linksklick-Popup für Spotify: großes Cover, Zeit, alle Steuerknöpfe.</summary>
+/// <summary>Left-click popup for Spotify: large cover, time, all control buttons.</summary>
 public sealed partial class SpotifyDetailView : UserControl
 {
     private readonly SpotifyMediaService _service;
     private DispatcherQueueTimer? _timer;
     private MediaState _state = MediaState.Unavailable;
-    private string _shownThumbnailKey = "\0"; // erzwingt das erste Laden
+    private string _shownThumbnailKey = "\0"; // forces the first load
 
     public SpotifyDetailView(SpotifyMediaService service)
     {
@@ -51,7 +51,7 @@ public sealed partial class SpotifyDetailView : UserControl
         IdlePanel.Visibility = state.IsAvailable ? Visibility.Collapsed : Visibility.Visible;
         if (!state.IsAvailable) return;
 
-        TitleText.Text = string.IsNullOrWhiteSpace(state.Title) ? "Unbekannter Titel" : state.Title;
+        TitleText.Text = string.IsNullOrWhiteSpace(state.Title) ? "Unknown title" : state.Title;
         ArtistText.Text = state.Artist;
         AlbumText.Text = state.Album;
 
@@ -68,9 +68,9 @@ public sealed partial class SpotifyDetailView : UserControl
         SetActive(RepeatIcon, state.RepeatMode != MediaRepeatMode.None);
         ToolTipService.SetToolTip(RepeatButton, state.RepeatMode switch
         {
-            MediaRepeatMode.List => "Wiederholen: Liste",
-            MediaRepeatMode.Track => "Wiederholen: Titel",
-            _ => "Wiederholen: aus",
+            MediaRepeatMode.List => "Repeat: list",
+            MediaRepeatMode.Track => "Repeat: track",
+            _ => "Repeat: off",
         });
 
         UpdateProgress();
@@ -122,7 +122,7 @@ public sealed partial class SpotifyDetailView : UserControl
         }
         catch (Exception ex)
         {
-            Log.Warn("Cover konnte nicht angezeigt werden", ex);
+            Log.Warn("Could not display cover", ex);
         }
     }
 

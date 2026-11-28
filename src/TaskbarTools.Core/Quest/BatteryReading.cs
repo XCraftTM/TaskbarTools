@@ -3,34 +3,34 @@ using System.Text.RegularExpressions;
 
 namespace TaskbarTools.Core.Quest;
 
-/// <summary>Werte aus <c>adb shell dumpsys battery</c>.</summary>
+/// <summary>Values from <c>adb shell dumpsys battery</c>.</summary>
 public sealed partial record BatteryReading
 {
-    /// <summary>Akkustand 0–100.</summary>
+    /// <summary>Battery level 0–100.</summary>
     public int Level { get; init; }
 
-    /// <summary>"status: 2" = lädt.</summary>
+    /// <summary>"status: 2" = charging.</summary>
     public bool IsCharging { get; init; }
 
-    /// <summary>"Charge counter" in µAh (aktuelle Ladung), -1 wenn unbekannt.</summary>
+    /// <summary>"Charge counter" in µAh (current charge), -1 if unknown.</summary>
     public long ChargeCounterMicroAmpHours { get; init; } = -1;
 
-    /// <summary>"Max charging current" in µA (Eingangsstrom vom Netzteil), -1 wenn unbekannt.</summary>
+    /// <summary>"Max charging current" in µA (input current from the charger), -1 if unknown.</summary>
     public long MaxChargingCurrentMicroAmps { get; init; } = -1;
 
-    /// <summary>"Max charging voltage" in µV (Eingangsspannung), -1 wenn unbekannt.</summary>
+    /// <summary>"Max charging voltage" in µV (input voltage), -1 if unknown.</summary>
     public long MaxChargingVoltageMicroVolts { get; init; } = -1;
 
-    /// <summary>Akkuspannung in mV, -1 wenn unbekannt.</summary>
+    /// <summary>Battery voltage in mV, -1 if unknown.</summary>
     public int BatteryVoltageMilliVolts { get; init; } = -1;
 
-    /// <summary>Temperatur in °C, null wenn unbekannt.</summary>
+    /// <summary>Temperature in °C, null if unknown.</summary>
     public double? TemperatureCelsius { get; init; }
 
-    /// <summary>Welche Stromquelle angeschlossen ist ("AC", "USB", "Wireless"), leer wenn keine.</summary>
+    /// <summary>Connected power source ("AC", "USB", "Wireless"), empty if none.</summary>
     public string PowerSource { get; init; } = string.Empty;
 
-    /// <summary>Parst die Ausgabe von <c>dumpsys battery</c>. Null, wenn Level fehlt.</summary>
+    /// <summary>Parses the output of <c>dumpsys battery</c>. Null if the level is missing.</summary>
     public static BatteryReading? Parse(string raw)
     {
         var level = ReadLong(raw, "level");
@@ -50,7 +50,7 @@ public sealed partial record BatteryReading
             ChargeCounterMicroAmpHours = ReadLong(raw, "Charge counter") ?? -1,
             MaxChargingCurrentMicroAmps = ReadLong(raw, "Max charging current") ?? -1,
             MaxChargingVoltageMicroVolts = ReadLong(raw, "Max charging voltage") ?? -1,
-            // Zeilenanfang verankern, damit "Max charging voltage" nicht als "voltage" erkannt wird.
+            // Anchored to the line start so "Max charging voltage" is not matched as "voltage".
             BatteryVoltageMilliVolts = (int)(ReadLong(raw, "voltage") ?? -1),
             TemperatureCelsius = temperature is { } t ? t / 10.0 : null,
             PowerSource = source,

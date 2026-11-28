@@ -7,8 +7,8 @@ using TaskbarTools.Core.Toggles;
 namespace TaskbarTools.App.Widgets.Toggle;
 
 /// <summary>
-/// Kompakte Ansicht eines Schnellschalters: ein runder Knopf mit Symbol.
-/// An = Akzentfarbe (wie im Info-Center), aus = transparent, unbekannt = blass.
+/// Compact view of a quick toggle: a round button with an icon.
+/// On = accent color (as in the Action Center), off = transparent, unknown = faded.
 /// </summary>
 public sealed partial class QuickToggleView : UserControl
 {
@@ -77,7 +77,7 @@ public sealed partial class QuickToggleView : UserControl
         if (on == true && Application.Current.Resources.TryGetValue("SystemAccentColor", out var accent) && accent is Windows.UI.Color color)
         {
             _button.Background = new SolidColorBrush(color);
-            // Akzentfarbe ist kräftig: Symbol in Hell bzw. Dunkel je nach Helligkeit der Farbe.
+            // The accent color is strong: light or dark icon depending on the color's brightness.
             var luminance = (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255;
             _icon.Foreground = new SolidColorBrush(luminance > 0.6 ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White);
         }
@@ -87,8 +87,8 @@ public sealed partial class QuickToggleView : UserControl
             _icon.ClearValue(IconElement.ForegroundProperty);
         }
 
-        var state = on switch { true => "an", false => "aus", _ => "nicht verfügbar" };
-        var admin = _toggle.RequiresElevation ? Environment.NewLine + "Umschalten fragt nach Admin-Rechten." : string.Empty;
+        var state = on switch { true => "on", false => "off", _ => "unavailable" };
+        var admin = _toggle.RequiresElevation ? Environment.NewLine + "Toggling asks for admin rights." : string.Empty;
         ToolTipService.SetToolTip(_button, $"{_toggle.Name}: {state}{Environment.NewLine}{_toggle.Description}{admin}");
     }
 }

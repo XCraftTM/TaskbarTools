@@ -12,13 +12,13 @@ using Windows.UI.ViewManagement;
 namespace TaskbarTools.App.Hosting;
 
 /// <summary>
-/// Verwaltet alle Widgets und ihre Taskbar-Fenster – ein Fenster pro Widget-Instanz und Monitor:
+/// Manages all widgets and their taskbar windows – one window per widget instance and monitor:
 /// <list type="bullet">
-/// <item>erzeugt Widgets aus den Instanzen in den Einstellungen (ein Typ kann mehrfach vorkommen),</item>
-/// <item>blendet sie je nach <see cref="ITaskbarWidget.IsVisible"/> und "Enabled" ein/aus,</item>
-/// <item>setzt Reihenfolge, Platzierung und Monitore um,</item>
-/// <item>baut alle neu auf bei Explorer-Neustart, DPI-/Monitorwechsel oder Änderungen im Editor,</item>
-/// <item>überträgt den Hell/Dunkel-Modus der Taskbar.</item>
+/// <item>creates widgets from the instances in the settings (a type can appear more than once),</item>
+/// <item>shows/hides them based on <see cref="ITaskbarWidget.IsVisible"/> and "Enabled",</item>
+/// <item>applies order, placement and monitors,</item>
+/// <item>rebuilds everything on Explorer restart, DPI/monitor changes or changes in the editor,</item>
+/// <item>passes on the taskbar's light/dark mode.</item>
 /// </list>
 /// </summary>
 public sealed class WidgetManager : IDisposable
@@ -50,57 +50,57 @@ public sealed class WidgetManager : IDisposable
         _services = services;
         _openSettings = openSettings;
         _openEditor = openEditor;
-        _dispatcher = DispatcherQueue.GetForCurrentThread() ?? throw new InvalidOperationException("WidgetManager muss auf dem UI-Thread erstellt werden.");
+        _dispatcher = DispatcherQueue.GetForCurrentThread() ?? throw new InvalidOperationException("WidgetManager must be created on the UI thread.");
         _theme = CurrentTheme();
         _monitorCount = TaskbarLocator.CountTaskbars();
         _uiSettings.ColorValuesChanged += OnColorValuesChanged;
 
-        // Monitor angesteckt/abgezogen: Die Library meldet nur das Verschwinden, nicht neue Taskbars.
+        // Monitor plugged in/unplugged: the library only reports taskbars disappearing, not new ones.
         _monitorTimer = _dispatcher.CreateTimer();
         _monitorTimer.Interval = MonitorCheckInterval;
         _monitorTimer.Tick += OnMonitorTimerTick;
 
-        // Mehrere Änderungen kurz hintereinander (z. B. Ziehen im Editor) → ein Neuaufbau.
+        // Several changes in quick succession (e.g. dragging in the editor) → one rebuild.
         _rebuildTimer = _dispatcher.CreateTimer();
         _rebuildTimer.Interval = RebuildDebounce;
         _rebuildTimer.IsRepeating = false;
         _rebuildTimer.Tick += (_, _) => _ = RebuildAsync(_pendingReason);
     }
 
-    /// <summary>Nach jeder Änderung an Widgets/Anordnung (UI-Thread). Für den Editor.</summary>
+    /// <summary>Raised after every change to widgets/arrangement (UI thread). Used by the editor.</summary>
     public event EventHandler? LayoutChanged;
 
     public WidgetServices Services => _services;
 
     public int MonitorCount => _monitorCount;
 
-    /// <summary>Alle Widget-Instanzen in Reihenfolge links → rechts.</summary>
+    /// <summary>All widget instances in left → right order.</summary>
     public IReadOnlyList<WidgetInstanceSettings> Instances => Settings.Widgets;
 
     private AppSettings Settings => _services.Settings.Current;
 
     public Task StartAsync()
     {
-        Log.Info($"{_monitorCount} Taskbar(s) gefunden, {Instances.Count} Widget(s) eingerichtet.");
+        Log.Info($"Found {_monitorCount} taskbar(s), {Instances.Count} widget(s) configured.");
         SyncWidgets();
         _monitorTimer.Start();
         return ShowAllVisibleAsync();
     }
 
-    // ── Änderungen (Editor, Rechtsklick-Menü, Einstellungen) ─────────────────
+    // ── Changes (editor, context menu, settings) ─────────────────────────────
 
     public void Add(WidgetInstanceSettings instance)
     {
         Change(s =>
         {
-            // Ans Ende des Bereichs einfügen, damit es dort rechts außen erscheint.
+            // Insert at the end of the area so it appears at its far right.
             var lastInZone = s.Widgets.FindLastIndex(w => w.Placement == instance.Placement);
             s.Widgets.Insert(lastInZone + 1, instance);
-        }, $"Widget hinzugefügt: {WidgetCatalog.Describe(instance, _services)}");
+        }, $"widget added: {WidgetCatalog.Describe(instance, _services)}");
     }
 
     public void Remove(string id) =>
-        Change(s => s.Widgets.RemoveAll(w => w.Id == id), "Widget entfernt");
+        Change(s => s.Widgets.RemoveAll(w => w.Id == id), "widget removed");
 
     public void Update(string id, Action<WidgetInstanceSettings> change, string reason) =>
         Change(s =>
@@ -108,7 +108,7 @@ public sealed class WidgetManager : IDisposable
             if (s.Widgets.FirstOrDefault(w => w.Id == id) is { } instance) change(instance);
         }, reason);
 
-    /// <summary>Neue Reihenfolge und Platzierung aus dem Editor: Liste (Id, Bereich) von links nach rechts.</summary>
+    /// <summary>New order and placement from the editor: list of (Id, area) from left to right.</summary>
     public void ApplyArrangement(IReadOnlyList<(string Id, WidgetPlacement Placement)> arrangement) =>
         Change(s =>
         {
@@ -120,11 +120,11 @@ public sealed class WidgetManager : IDisposable
                 instance.Placement = placement;
                 ordered.Add(instance);
             }
-            ordered.AddRange(byId.Values); // nicht im Editor gezeigte bleiben erhalten
+            ordered.AddRange(byId.Values); // keep any not shown in the editor
             s.Widgets = ordered;
-        }, "Anordnung geändert");
+        }, "arrangement changed");
 
-    /// <summary>Ein/aus ohne kompletten Neuaufbau.</summary>
+    /// <summary>On/off without a full rebuild.</summary>
     public async Task SetEnabledAsync(string id, bool enabled)
     {
         _services.Settings.Update(s =>
@@ -137,7 +137,7 @@ public sealed class WidgetManager : IDisposable
         else Hide(widget);
     }
 
-    /// <summary>Ob sich das Widget in seinem Bereich nach links (-1) bzw. rechts (+1) verschieben lässt.</summary>
+    /// <summary>Whether the widget can be moved left (-1) or right (+1) within its area.</summary>
     public bool CanMove(string id, int direction)
     {
         var group = PlacementGroup(id);
@@ -145,7 +145,7 @@ public sealed class WidgetManager : IDisposable
         return index >= 0 && index + direction >= 0 && index + direction < group.Count;
     }
 
-    /// <summary>Tauscht das Widget mit seinem linken (-1) bzw. rechten (+1) Nachbarn im selben Bereich.</summary>
+    /// <summary>Swaps the widget with its left (-1) or right (+1) neighbor in the same area.</summary>
     public void Move(string id, int direction)
     {
         var group = PlacementGroup(id);
@@ -157,7 +157,7 @@ public sealed class WidgetManager : IDisposable
             var a = s.Widgets.FindIndex(w => w.Id == id);
             var b = s.Widgets.FindIndex(w => w.Id == neighbor);
             (s.Widgets[a], s.Widgets[b]) = (s.Widgets[b], s.Widgets[a]);
-        }, $"Widget nach {(direction < 0 ? "links" : "rechts")} verschoben");
+        }, $"widget moved {(direction < 0 ? "left" : "right")}");
     }
 
     private void Change(Action<AppSettings> change, string reason)
@@ -175,9 +175,9 @@ public sealed class WidgetManager : IDisposable
 
     private WidgetInstanceSettings? Instance(string id) => Instances.FirstOrDefault(w => w.Id == id);
 
-    // ── Widgets erzeugen ─────────────────────────────────────────────────────
+    // ── Creating widgets ─────────────────────────────────────────────────────
 
-    /// <summary>Widget-Objekte an die Instanzen anpassen: neue erzeugen, entfernte und geänderte ersetzen.</summary>
+    /// <summary>Syncs widget objects with the instances: creates new ones, replaces removed and changed ones.</summary>
     private void SyncWidgets()
     {
         var wanted = Instances.ToDictionary(i => i.Id, Signature);
@@ -198,7 +198,7 @@ public sealed class WidgetManager : IDisposable
             var widget = WidgetCatalog.Create(instance, _services);
             if (widget is null)
             {
-                Log.Warn($"Widget '{instance.Type}' ({instance.Id}) ist hier nicht verfügbar.");
+                Log.Warn($"Widget '{instance.Type}' ({instance.Id}) is not available here.");
                 continue;
             }
             widget.VisibilityChanged += OnWidgetVisibilityChanged;
@@ -207,18 +207,18 @@ public sealed class WidgetManager : IDisposable
         }
     }
 
-    /// <summary>Typ + Konfiguration: Ändert sich das, wird das Widget neu erzeugt.</summary>
+    /// <summary>Type + configuration: if this changes, the widget is recreated.</summary>
     private static string Signature(WidgetInstanceSettings instance) =>
         instance.Type + "|" + string.Join(";", instance.Config.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}={kv.Value}"));
 
-    // ── Layout für die Library ───────────────────────────────────────────────
+    // ── Layout for the library ───────────────────────────────────────────────
 
     private bool ShouldShow(ITaskbarWidget widget) => widget.IsVisible && Instance(widget.Id)?.Enabled == true;
 
     /// <summary>
-    /// Priorität für die Library. Sie reiht nach aufsteigender Priorität vom "Anker" des Bereichs aus:
-    /// ganz links vom linken Rand nach rechts, neben Start und neben dem Tray aber von rechts nach links.
-    /// Damit die Reihenfolge in den Einstellungen immer "links → rechts" bedeutet, wird dort umgedreht.
+    /// Priority for the library. It lines widgets up by ascending priority starting from the area's "anchor":
+    /// far left goes from the left edge to the right, but next to Start and next to the tray it goes right to left.
+    /// The order is reversed there so that the order in the settings always means "left → right".
     /// </summary>
     private ushort SlotPriority(WidgetInstanceSettings instance)
     {
@@ -240,11 +240,11 @@ public sealed class WidgetManager : IDisposable
         _ => Enumerable.Range(0, _monitorCount),
     };
 
-    // ── Fenster ──────────────────────────────────────────────────────────────
+    // ── Windows ──────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Parallel anhängen: Die Library wartet pro Fenster bis zu 15 s auf die Button-Vermessung der Taskbar
-    /// (bei automatisch ausgeblendeter Taskbar praktisch immer). Nacheinander würde das pro Fenster addieren.
+    /// Attach in parallel: the library waits up to 15 s per window for the taskbar's button measurements
+    /// (practically always when the taskbar auto-hides). Done sequentially, this would add up per window.
     /// </summary>
     private Task ShowAllVisibleAsync() => Task.WhenAll(_widgets.Values.Where(ShouldShow).Select(ShowAsync));
 
@@ -255,20 +255,20 @@ public sealed class WidgetManager : IDisposable
         _rebuildTimer.Start();
     }
 
-    /// <summary>Alle Widget-Fenster verwerfen und neu in die Taskbar hängen.</summary>
+    /// <summary>Discards all widget windows and attaches them to the taskbar again.</summary>
     public async Task RebuildAsync(string reason)
     {
         if (_disposed) return;
         if (_isRebuilding)
         {
-            // Während des Neuaufbaus kam eine weitere Änderung – danach nochmal.
+            // Another change arrived during the rebuild – run again afterwards.
             _rebuildPending = true;
             _pendingReason = reason;
             return;
         }
 
         _isRebuilding = true;
-        Log.Info($"Widgets werden neu aufgebaut ({reason}).");
+        Log.Info($"Rebuilding widgets ({reason}).");
         try
         {
             _popups.CloseCurrent();
@@ -276,7 +276,7 @@ public sealed class WidgetManager : IDisposable
             _windows.Clear();
             foreach (var window in oldWindows) window.Host.Dispose();
 
-            // Der Taskbar Zeit geben, bis sie nach einem Explorer-Neustart wieder bereit ist.
+            // Give the taskbar time to become ready again after an Explorer restart.
             await Task.Delay(RecreateDelay);
             if (_disposed) return;
 
@@ -287,7 +287,7 @@ public sealed class WidgetManager : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Error("Neuaufbau der Widgets fehlgeschlagen", ex);
+            Log.Error("Rebuilding widgets failed", ex);
         }
         finally
         {
@@ -312,9 +312,12 @@ public sealed class WidgetManager : IDisposable
         if (_windows.ContainsKey(key)) return;
         try
         {
+            // PreferredWidth is the length along the taskbar. The library reads it only when attaching,
+            // so a switch between horizontal and vertical taskbar rebuilds the widgets (see below).
+            var vertical = TaskbarLocator.IsTaskbarVertical();
             var options = new TaskbarContentHostOptions
             {
-                PreferredWidth = widget.PreferredWidth,
+                PreferredWidth = vertical ? widget.PreferredVerticalLength : widget.PreferredWidth,
                 PreferredHeight = 48,
                 Placement = ToLibraryPlacement(instance.Placement),
                 PreferredMonitorIdentity = monitor,
@@ -322,18 +325,22 @@ public sealed class WidgetManager : IDisposable
             };
             var window = new WidgetWindow(widget, widget.CreateCompactView(), _theme, options, monitor);
             window.Host.TaskbarWindowRecreationRequired += OnRecreationRequired;
+            window.Host.TaskbarEdgeChanged += (_, _) =>
+            {
+                if (window.Host.IsTaskbarVertical != vertical) ScheduleRebuild("taskbar orientation changed");
+            };
             window.DetailsRequested += (_, _) => _popups.ToggleDetails(widget, window.Hwnd, window.Host.TaskbarEdge, _theme);
             window.MenuRequested += (_, anchor) => _popups.ToggleMenu(widget, [.. widget.GetActions(), .. LayoutActions(widget)], window.Hwnd, window.Host.TaskbarEdge, _theme, anchor);
             _windows[key] = window;
 
             await window.Host.AttachWhenLayoutReadyAsync();
             window.Activate();
-            Log.Info($"Widget '{widget.DisplayName}' ({widget.Id}) auf Monitor {monitor} angehängt.");
+            Log.Info($"Widget '{widget.DisplayName}' ({widget.Id}) attached on monitor {monitor}.");
         }
         catch (Exception ex)
         {
             _windows.Remove(key);
-            Log.Error($"Widget '{widget.Id}' konnte auf Monitor {monitor} nicht angehängt werden", ex);
+            Log.Error($"Could not attach widget '{widget.Id}' on monitor {monitor}", ex);
         }
     }
 
@@ -350,7 +357,7 @@ public sealed class WidgetManager : IDisposable
 
     private static string WindowKey(string id, int monitor) => $"{id}@{monitor}";
 
-    /// <summary>Gemeinsame Einträge im Rechtsklick-Menü jedes Widgets.</summary>
+    /// <summary>Common entries in every widget's context menu.</summary>
     private IReadOnlyList<WidgetAction> LayoutActions(ITaskbarWidget widget)
     {
         var instance = Instance(widget.Id);
@@ -359,15 +366,15 @@ public sealed class WidgetManager : IDisposable
         return
         [
             WidgetAction.Separator,
-            WidgetAction.Create("Nach links verschieben", "", () => Move(id, -1), CanMove(id, -1)),
-            WidgetAction.Create("Nach rechts verschieben", "", () => Move(id, +1), CanMove(id, +1)),
-            WidgetAction.Create("Auf allen Monitoren", "",
-                () => Update(id, i => i.Monitors = i.Monitors == WidgetMonitors.All ? WidgetMonitors.PrimaryOnly : WidgetMonitors.All, "Monitore geändert"),
+            WidgetAction.Create("Move left", "", () => Move(id, -1), CanMove(id, -1)),
+            WidgetAction.Create("Move right", "", () => Move(id, +1), CanMove(id, +1)),
+            WidgetAction.Create("On all monitors", "",
+                () => Update(id, i => i.Monitors = i.Monitors == WidgetMonitors.All ? WidgetMonitors.PrimaryOnly : WidgetMonitors.All, "monitors changed"),
                 isChecked: instance.Monitors == WidgetMonitors.All),
-            WidgetAction.Create("Entfernen", "", () => Remove(id)),
+            WidgetAction.Create("Remove", "", () => Remove(id)),
             WidgetAction.Separator,
-            WidgetAction.Create("Widget-Editor …", "", _openEditor),
-            WidgetAction.Create("Einstellungen …", "", _openSettings),
+            WidgetAction.Create("Widget editor …", "", _openEditor),
+            WidgetAction.Create("Settings …", "", _openSettings),
         ];
     }
 
@@ -379,7 +386,7 @@ public sealed class WidgetManager : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Warn("Fenster konnte nicht geschlossen werden", ex);
+            Log.Warn("Could not close window", ex);
         }
     }
 
@@ -388,11 +395,11 @@ public sealed class WidgetManager : IDisposable
         if (_isRebuilding || _disposed) return;
         var count = TaskbarLocator.CountTaskbars();
         if (count == _monitorCount) return;
-        Log.Info($"Anzahl Taskbars geändert: {_monitorCount} → {count}");
-        _ = RebuildAsync("Monitore geändert");
+        Log.Info($"Taskbar count changed: {_monitorCount} → {count}");
+        _ = RebuildAsync("monitors changed");
     }
 
-    private void OnRecreationRequired(object? sender, EventArgs e) => _dispatcher.TryEnqueue(async () => await RebuildAsync("Taskbar neu erstellt / DPI / Monitor"));
+    private void OnRecreationRequired(object? sender, EventArgs e) => _dispatcher.TryEnqueue(async () => await RebuildAsync("taskbar recreated / DPI / monitor"));
 
     private void OnWidgetVisibilityChanged(object? sender, EventArgs e)
     {
@@ -405,14 +412,14 @@ public sealed class WidgetManager : IDisposable
         });
     }
 
-    // Wird auf einem Hintergrund-Thread ausgelöst, u. a. beim Wechsel von Hell/Dunkel.
+    // Raised on a background thread, e.g. when switching between light and dark.
     private void OnColorValuesChanged(UISettings sender, object args) => _dispatcher.TryEnqueue(() =>
     {
         var theme = CurrentTheme();
         if (theme == _theme) return;
         _theme = theme;
         foreach (var window in _windows.Values) window.ApplyTheme(theme);
-        Log.Info($"Taskbar-Farbmodus: {theme}");
+        Log.Info($"Taskbar color mode: {theme}");
     });
 
     private static ElementTheme CurrentTheme() => TaskbarTheme.IsLight() ? ElementTheme.Light : ElementTheme.Dark;

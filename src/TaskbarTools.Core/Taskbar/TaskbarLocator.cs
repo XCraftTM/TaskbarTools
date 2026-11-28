@@ -2,12 +2,12 @@ using static TaskbarTools.Core.Taskbar.TaskbarNative;
 
 namespace TaskbarTools.Core.Taskbar;
 
-/// <summary>Findet die Taskbars aller Monitore.</summary>
+/// <summary>Finds the taskbars on all monitors.</summary>
 public static class TaskbarLocator
 {
     /// <summary>
-    /// Anzahl Taskbars (Hauptmonitor + Nebenmonitore mit eigener Taskbar).
-    /// Deskband11Lib nummeriert sie als 0 = Hauptmonitor, 1… = Nebenmonitore von links nach rechts.
+    /// Number of taskbars (primary monitor + secondary monitors with their own taskbar).
+    /// Deskband11Lib numbers them as 0 = primary monitor, 1… = secondary monitors from left to right.
     /// </summary>
     public static int CountTaskbars()
     {
@@ -18,5 +18,15 @@ public static class TaskbarLocator
             return true;
         }, 0);
         return Math.Max(1, count);
+    }
+
+    /// <summary>
+    /// Whether the taskbar sits on the left or right edge (possible since Windows 11 26H2).
+    /// Read from the primary taskbar's shape, which also works while it is auto-hidden.
+    /// </summary>
+    public static bool IsTaskbarVertical()
+    {
+        var hwnd = FindWindow("Shell_TrayWnd", null);
+        return hwnd != 0 && GetWindowRect(hwnd, out var rect) && rect.Bottom - rect.Top > rect.Right - rect.Left;
     }
 }

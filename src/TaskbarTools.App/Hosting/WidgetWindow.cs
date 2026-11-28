@@ -13,13 +13,13 @@ using static TaskbarTools.App.Native.NativeMethods;
 namespace TaskbarTools.App.Hosting;
 
 /// <summary>
-/// Ein randloses, transparentes Fenster, das die Library als Kindfenster in die Taskbar hängt.
-/// Pro Widget gibt es genau ein solches Fenster. Meldet Links-/Rechtsklicks für die Popups
-/// und zeigt beim Überfahren eine dezente Hervorhebung wie die Taskbar-Buttons.
+/// A borderless, transparent window that the library attaches to the taskbar as a child window.
+/// There is one such window per widget and monitor. Reports left/right clicks for the popups
+/// and shows a subtle hover highlight like the taskbar buttons.
 /// </summary>
 public sealed class WidgetWindow : Window
 {
-    // Werte von SubtleFillColorSecondary/Tertiary aus WinUI.
+    // Values of SubtleFillColorSecondary/Tertiary from WinUI.
     private static readonly Windows.UI.Color HoverDark = Windows.UI.Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF);
     private static readonly Windows.UI.Color HoverLight = Windows.UI.Color.FromArgb(0x09, 0x00, 0x00, 0x00);
     private static readonly Windows.UI.Color PressedDark = Windows.UI.Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF);
@@ -36,7 +36,7 @@ public sealed class WidgetWindow : Window
         SystemBackdrop = new TransparentTintBackdrop();
 
         _hoverLayer = new Border { Margin = new Thickness(1, 4, 1, 4), CornerRadius = new CornerRadius(4) };
-        // Transparenter Hintergrund ist nötig, damit auch "leere" Flächen Klicks bekommen.
+        // A transparent background is needed so "empty" areas receive clicks too.
         _root = new Grid { RequestedTheme = theme, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
         _root.Children.Add(_hoverLayer);
         _root.Children.Add(view);
@@ -64,10 +64,10 @@ public sealed class WidgetWindow : Window
 
     public ElementTheme Theme => _root.RequestedTheme;
 
-    /// <summary>Linksklick auf eine Fläche, die kein Knopf ist.</summary>
+    /// <summary>Left click on an area that is not a button.</summary>
     public event EventHandler? DetailsRequested;
 
-    /// <summary>Rechtsklick; Argument ist die Mausposition in Bildschirm-Pixeln.</summary>
+    /// <summary>Right click; the argument is the pointer position in screen pixels.</summary>
     public event EventHandler<PointInt32>? MenuRequested;
 
     public void ApplyTheme(ElementTheme theme) => _root.RequestedTheme = theme;
@@ -77,7 +77,7 @@ public sealed class WidgetWindow : Window
 
     private void OnTapped(object sender, TappedRoutedEventArgs e)
     {
-        // Klicks auf Knöpfe im Widget (z. B. Play/Pause) lösen kein Popup aus.
+        // Clicks on buttons inside the widget (e.g. play/pause) don't open a popup.
         if (IsInsideButton(e.OriginalSource as DependencyObject)) return;
         e.Handled = true;
         DetailsRequested?.Invoke(this, EventArgs.Empty);

@@ -1,6 +1,6 @@
 namespace TaskbarTools.Core.Bluetooth;
 
-/// <summary>Art eines Geräts, für das passende Symbol.</summary>
+/// <summary>Kind of device, used to pick the matching icon.</summary>
 public enum DeviceKind
 {
     Generic,
@@ -14,7 +14,7 @@ public enum DeviceKind
     Watch,
 }
 
-/// <summary>Bestimmt die Geräteart aus Bluetooth-Geräteklasse, BLE-Appearance oder notfalls dem Namen.</summary>
+/// <summary>Determines the device kind from the Bluetooth device class, BLE appearance or, as a fallback, the name.</summary>
 public static class DeviceKindClassifier
 {
     /// <summary>Bluetooth Classic "Class of Device" (24 Bit).</summary>
@@ -27,14 +27,14 @@ public static class DeviceKindClassifier
             2 => DeviceKind.Phone,
             4 => minor switch
             {
-                5 or 7 or 8 => DeviceKind.Speaker, // Lautsprecher, tragbares Audio, Autoradio
-                _ => DeviceKind.Headphones,        // Headset, Freisprech, Kopfhörer, …
+                5 or 7 or 8 => DeviceKind.Speaker, // loudspeaker, portable audio, car audio
+                _ => DeviceKind.Headphones,        // headset, hands-free, headphones, …
             },
             5 => (minor & 0x30) switch
             {
                 0x10 => DeviceKind.Keyboard,
                 0x20 => DeviceKind.Mouse,
-                0x30 => DeviceKind.Keyboard, // Kombigerät
+                0x30 => DeviceKind.Keyboard, // combo device
                 _ => (minor & 0x0F) switch
                 {
                     1 or 2 => DeviceKind.Gamepad,
@@ -47,7 +47,7 @@ public static class DeviceKindClassifier
         };
     }
 
-    /// <summary>BLE "Appearance" (16 Bit: Kategorie in den oberen 10 Bit, Unterkategorie in den unteren 6).</summary>
+    /// <summary>BLE "Appearance" (16 bits: category in the upper 10 bits, subcategory in the lower 6).</summary>
     public static DeviceKind FromAppearance(ushort raw)
     {
         var category = raw >> 6;
@@ -64,13 +64,13 @@ public static class DeviceKindClassifier
                 5 or 7 => DeviceKind.Pen,
                 _ => DeviceKind.Generic,
             },
-            37 => DeviceKind.Headphones, // Audio Sink (Kopfhörer, Earbuds)
+            37 => DeviceKind.Headphones, // Audio Sink (headphones, earbuds)
             38 => DeviceKind.Speaker,
             _ => DeviceKind.Generic,
         };
     }
 
-    /// <summary>Rückfall über den Gerätenamen.</summary>
+    /// <summary>Fallback based on the device name (English and German keywords).</summary>
     public static DeviceKind FromName(string name)
     {
         var n = name.ToLowerInvariant();
@@ -85,7 +85,7 @@ public static class DeviceKindClassifier
         return DeviceKind.Generic;
     }
 
-    /// <summary>Kombiniert: Hardware-Angabe, sonst Name.</summary>
+    /// <summary>Combined: hardware information, otherwise the name.</summary>
     public static DeviceKind Combine(DeviceKind fromHardware, string name) =>
         fromHardware != DeviceKind.Generic ? fromHardware : FromName(name);
 

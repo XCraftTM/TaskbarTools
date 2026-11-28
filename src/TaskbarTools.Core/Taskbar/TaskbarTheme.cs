@@ -3,8 +3,8 @@ using Microsoft.Win32;
 namespace TaskbarTools.Core.Taskbar;
 
 /// <summary>
-/// Die Taskbar folgt dem <b>System</b>-Farbmodus (SystemUsesLightTheme), nicht dem App-Farbmodus.
-/// Widgets in der Taskbar müssen sich daher danach richten.
+/// The taskbar follows the <b>system</b> color mode (SystemUsesLightTheme), not the app color mode.
+/// Widgets in the taskbar therefore have to follow it as well.
 /// </summary>
 public static class TaskbarTheme
 {

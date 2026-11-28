@@ -4,45 +4,45 @@ using TaskbarTools.Core.Diagnostics;
 
 namespace TaskbarTools.Core.Settings;
 
-/// <summary>Einstellungen der App. Wird als JSON in %AppData%\TaskbarTools\settings.json gespeichert.</summary>
+/// <summary>App settings. Stored as JSON in %AppData%\TaskbarTools\settings.json.</summary>
 public sealed class AppSettings
 {
     /// <summary>
-    /// Alle Widgets in der Taskbar, in Reihenfolge von links nach rechts.
-    /// Ein Typ kann mehrfach vorkommen (z. B. mehrere Geräte-Akkus oder Schnellschalter).
+    /// All widgets in the taskbar, ordered left to right.
+    /// A type can appear more than once (e.g. several device batteries or quick toggles).
     /// </summary>
     public List<WidgetInstanceSettings> Widgets { get; set; } = [];
 
-    /// <summary>Pfad zu adb.exe. Null = automatisch suchen (PATH, winget, Android SDK).</summary>
+    /// <summary>Path to adb.exe. Null = search automatically (PATH, winget, Android SDK).</summary>
     public string? AdbPath { get; set; }
 
-    /// <summary>Beim Anstecken der Quest per USB automatisch Wireless ADB aktivieren und verbinden.</summary>
+    /// <summary>Automatically enable and connect wireless ADB when the Quest is plugged in via USB.</summary>
     public bool AutoWirelessAdb { get; set; } = true;
 
-    /// <summary>Seriennummer (ro.serialno) der zuletzt gesehenen Quest.</summary>
+    /// <summary>Serial number (ro.serialno) of the last seen Quest.</summary>
     public string? QuestSerial { get; set; }
 
-    /// <summary>Zuletzt bekannte WLAN-IP der Quest, für das automatische Wiederverbinden.</summary>
+    /// <summary>Last known Wi-Fi IP of the Quest, for automatic reconnecting.</summary>
     public string? QuestLastIp { get; set; }
 
-    /// <summary>Taskbar-Wächter: hält die Taskbar im Vordergrund, wenn Explorer das fälschlich aufhebt.</summary>
+    /// <summary>Taskbar guard: keeps the taskbar in front when Explorer wrongly drops it.</summary>
     public bool TaskbarFixEnabled { get; set; } = true;
 
-    /// <summary>Prozessnamen (ohne .exe), bei denen die Taskbar nie nach vorne geholt wird (z. B. Spiele im randlosen Fenster).</summary>
+    /// <summary>Process names (without .exe) for which the taskbar is never brought to the front (e.g. games in borderless windows).</summary>
     public List<string> TaskbarFixExcludedProcesses { get; set; } = [];
 
-    // ── Nur noch zum Übernehmen alter Einstellungen (vor den Widget-Instanzen) ──
+    // ── Only used to carry over old settings (from before widget instances) ──
 
-    [Obsolete("Nur für die Migration.")] public string? HeadsetAddress { get; set; }
+    [Obsolete("Migration only.")] public string? HeadsetAddress { get; set; }
 
-    [Obsolete("Nur für die Migration.")] public List<string>? DisabledWidgets { get; set; }
+    [Obsolete("Migration only.")] public List<string>? DisabledWidgets { get; set; }
 
-    [Obsolete("Nur für die Migration.")] public List<string>? WidgetOrder { get; set; }
+    [Obsolete("Migration only.")] public List<string>? WidgetOrder { get; set; }
 
-    [Obsolete("Nur für die Migration.")] public Dictionary<string, WidgetLayoutSettings>? WidgetLayouts { get; set; }
+    [Obsolete("Migration only.")] public Dictionary<string, WidgetLayoutSettings>? WidgetLayouts { get; set; }
 }
 
-/// <summary>Bekannte Widget-Typen.</summary>
+/// <summary>Known widget types.</summary>
 public static class WidgetTypes
 {
     public const string Spotify = "spotify";
@@ -51,13 +51,13 @@ public static class WidgetTypes
     public const string Toggle = "toggle";
 }
 
-/// <summary>Ein Widget in der Taskbar.</summary>
+/// <summary>A widget in the taskbar.</summary>
 public sealed class WidgetInstanceSettings
 {
-    /// <summary>Eindeutige Kennung dieser Instanz.</summary>
+    /// <summary>Unique ID of this instance.</summary>
     public string Id { get; set; } = NewId();
 
-    /// <summary>Typ, siehe <see cref="WidgetTypes"/>.</summary>
+    /// <summary>Type, see <see cref="WidgetTypes"/>.</summary>
     public string Type { get; set; } = WidgetTypes.Spotify;
 
     public bool Enabled { get; set; } = true;
@@ -67,8 +67,8 @@ public sealed class WidgetInstanceSettings
     public WidgetMonitors Monitors { get; set; } = WidgetMonitors.All;
 
     /// <summary>
-    /// Typabhängige Einstellungen. Geräte-Akku: "device" = Bluetooth-Adresse oder leer (automatisch).
-    /// Schnellschalter: "toggle" = Art des Schalters.
+    /// Type-specific settings. Device battery: "device" = Bluetooth address, or empty (automatic).
+    /// Quick toggle: "toggle" = kind of toggle.
     /// </summary>
     public Dictionary<string, string> Config { get; set; } = [];
 
@@ -77,20 +77,20 @@ public sealed class WidgetInstanceSettings
     public static string NewId() => Guid.NewGuid().ToString("N")[..8];
 }
 
-/// <summary>Wo in der Taskbar ein Widget sitzt.</summary>
+/// <summary>Where in the taskbar a widget sits.</summary>
 public enum WidgetPlacement
 {
-    /// <summary>Ganz links in der Taskbar.</summary>
+    /// <summary>Far left of the taskbar.</summary>
     Left,
 
-    /// <summary>Links, direkt neben dem Startknopf (bei zentrierter Taskbar).</summary>
+    /// <summary>Left, right next to the Start button (with a centered taskbar).</summary>
     NextToStart,
 
-    /// <summary>Rechts, direkt links vom Infobereich (Tray). Rechts vom Tray ist kein Platz.</summary>
+    /// <summary>Right, just left of the notification area (tray). There is no room to the right of the tray.</summary>
     NextToTray,
 }
 
-/// <summary>Auf welchen Monitoren ein Widget erscheint.</summary>
+/// <summary>Which monitors a widget appears on.</summary>
 public enum WidgetMonitors
 {
     All,
@@ -98,7 +98,7 @@ public enum WidgetMonitors
     SecondaryOnly,
 }
 
-/// <summary>Altes Format (nur Migration).</summary>
+/// <summary>Old format (migration only).</summary>
 public sealed class WidgetLayoutSettings
 {
     public WidgetPlacement Placement { get; set; } = WidgetPlacement.Left;
@@ -110,7 +110,7 @@ public sealed class WidgetLayoutSettings
 [JsonSerializable(typeof(AppSettings))]
 internal sealed partial class AppSettingsJsonContext : JsonSerializerContext;
 
-/// <summary>Lädt und speichert <see cref="AppSettings"/>. Fehlerhafte Dateien werden gesichert und durch Standardwerte ersetzt.</summary>
+/// <summary>Loads and saves <see cref="AppSettings"/>. Broken files are backed up and replaced with defaults.</summary>
 public sealed class SettingsStore
 {
     private readonly string _path;
@@ -125,7 +125,7 @@ public sealed class SettingsStore
 
     public AppSettings Current { get; }
 
-    /// <summary>Ändert die Einstellungen und speichert sie sofort.</summary>
+    /// <summary>Changes the settings and saves them immediately.</summary>
     public void Update(Action<AppSettings> change)
     {
         lock (_lock)
@@ -136,10 +136,10 @@ public sealed class SettingsStore
     }
 
     /// <summary>
-    /// Erster Start oder alte Einstellungen: Standard-Widgets anlegen bzw. aus dem alten Format übernehmen
-    /// (je ein Spotify-, Kopfhörer- und Quest-Widget mit Reihenfolge, Platzierung und Schaltern).
+    /// First start or old settings: create the default widgets, or carry them over from the old format
+    /// (one Spotify, headphones and Quest widget each, with order, placement and on/off state).
     /// </summary>
-#pragma warning disable CS0618 // Migration liest die alten Felder absichtlich.
+#pragma warning disable CS0618 // Migration reads the old fields on purpose.
     public static bool Migrate(AppSettings settings)
     {
         if (settings.Widgets.Count > 0) return false;
@@ -179,7 +179,7 @@ public sealed class SettingsStore
         }
         catch (Exception ex)
         {
-            Log.Warn($"Einstellungen ungültig, Standardwerte werden verwendet: {_path}", ex);
+            Log.Warn($"Settings invalid, using defaults: {_path}", ex);
             TryBackupBrokenFile();
             return new AppSettings();
         }
@@ -196,7 +196,7 @@ public sealed class SettingsStore
         }
         catch (Exception ex)
         {
-            Log.Error("Einstellungen konnten nicht gespeichert werden", ex);
+            Log.Error("Could not save settings", ex);
         }
     }
 
@@ -208,7 +208,7 @@ public sealed class SettingsStore
         }
         catch
         {
-            // ignorieren
+            // ignore
         }
     }
 }

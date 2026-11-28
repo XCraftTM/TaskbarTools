@@ -7,13 +7,13 @@ using GsmtcSession = Windows.Media.Control.GlobalSystemMediaTransportControlsSes
 namespace TaskbarTools.Core.Media;
 
 /// <summary>
-/// Liest und steuert Spotify über die Windows-Medien-API (Global System Media Transport Controls).
-/// Kein Spotify-Login und kein Premium nötig: Spotify meldet sich selbst bei Windows an,
-/// genau wie für das Medien-Popup an der Lautstärke.
+/// Reads and controls Spotify through the Windows media API (Global System Media Transport Controls).
+/// No Spotify login or Premium required: Spotify registers itself with Windows,
+/// just like for the media flyout next to the volume control.
 /// </summary>
 /// <remarks>
-/// Alle Ereignisse kommen auf Hintergrund-Threads. <see cref="StateChanged"/> wird daher ebenfalls
-/// auf einem Hintergrund-Thread ausgelöst; die UI muss selbst auf ihren Thread wechseln.
+/// All events arrive on background threads. <see cref="StateChanged"/> is therefore also
+/// raised on a background thread; the UI has to switch to its own thread.
 /// </remarks>
 public sealed class SpotifyMediaService : IDisposable
 {
@@ -41,17 +41,17 @@ public sealed class SpotifyMediaService : IDisposable
 
     public Task TogglePlayPauseAsync() => RunCommandAsync(s => s.TryTogglePlayPauseAsync().AsTask(), "Play/Pause");
 
-    public Task NextAsync() => RunCommandAsync(s => s.TrySkipNextAsync().AsTask(), "Weiter");
+    public Task NextAsync() => RunCommandAsync(s => s.TrySkipNextAsync().AsTask(), "Next");
 
-    public Task PreviousAsync() => RunCommandAsync(s => s.TrySkipPreviousAsync().AsTask(), "Zurück");
+    public Task PreviousAsync() => RunCommandAsync(s => s.TrySkipPreviousAsync().AsTask(), "Previous");
 
     public Task ToggleShuffleAsync()
     {
         var target = !(State.IsShuffleActive ?? false);
-        return RunCommandAsync(s => s.TryChangeShuffleActiveAsync(target).AsTask(), "Zufallswiedergabe");
+        return RunCommandAsync(s => s.TryChangeShuffleActiveAsync(target).AsTask(), "Shuffle");
     }
 
-    /// <summary>Aus → Liste → Titel → Aus (wie in Spotify).</summary>
+    /// <summary>Off → list → track → off (as in Spotify).</summary>
     public Task CycleRepeatAsync()
     {
         var next = State.RepeatMode switch
@@ -60,13 +60,13 @@ public sealed class SpotifyMediaService : IDisposable
             MediaRepeatMode.List => MediaRepeatMode.Track,
             _ => MediaRepeatMode.None,
         };
-        return RunCommandAsync(s => s.TryChangeAutoRepeatModeAsync((Windows.Media.MediaPlaybackAutoRepeatMode)next).AsTask(), "Wiederholen");
+        return RunCommandAsync(s => s.TryChangeAutoRepeatModeAsync((Windows.Media.MediaPlaybackAutoRepeatMode)next).AsTask(), "Repeat");
     }
 
     /// <summary>
-    /// Startet Spotify bzw. holt das laufende Fenster nach vorne.
-    /// Ein nacktes "spotify:" reicht dafür nicht: Läuft Spotify nicht, beendet sich der Protokoll-Aufruf ohne Fenster.
-    /// Darum wird direkt die Spotify.exe gestartet (Pfad aus der Protokoll-Registrierung, sonst Standardpfade).
+    /// Starts Spotify or brings the running window to the front.
+    /// A bare "spotify:" isn't enough for that: if Spotify isn't running, the protocol launch exits without a window.
+    /// So Spotify.exe is started directly (path from the protocol registration, otherwise default paths).
     /// </summary>
     public static void LaunchSpotify()
     {
@@ -76,23 +76,23 @@ public sealed class SpotifyMediaService : IDisposable
             if (exe is not null)
             {
                 Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
-                Log.Info($"Spotify gestartet: {exe}");
+                Log.Info($"Spotify started: {exe}");
                 return;
             }
 
-            // Microsoft-Store-Version ohne App-Ausführungsalias.
+            // Microsoft Store version without an app execution alias.
             Process.Start(new ProcessStartInfo("explorer.exe", @"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify") { UseShellExecute = true });
-            Log.Info("Spotify über den Store-App-Eintrag gestartet.");
+            Log.Info("Spotify started via the Store app entry.");
         }
         catch (Exception ex)
         {
-            Log.Warn("Spotify konnte nicht gestartet werden", ex);
+            Log.Warn("Could not start Spotify", ex);
         }
     }
 
     private static string? FindSpotifyExecutable()
     {
-        // 1. Protokoll-Handler: "C:\…\Spotify.exe" --protocol-uri="%1"
+        // 1. Protocol handler: "C:\…\Spotify.exe" --protocol-uri="%1"
         try
         {
             using var key = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(@"spotify\shell\open\command");
@@ -104,10 +104,10 @@ public sealed class SpotifyMediaService : IDisposable
         }
         catch
         {
-            // weiter mit Standardpfaden
+            // fall back to default paths
         }
 
-        // 2. Desktop-Installer bzw. App-Ausführungsalias der Store-Version.
+        // 2. Desktop installer, or the app execution alias of the Store version.
         string[] candidates =
         [
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Spotify", "Spotify.exe"),
@@ -127,11 +127,11 @@ public sealed class SpotifyMediaService : IDisposable
 
         try
         {
-            if (!await command(session)) Log.Warn($"Spotify hat '{name}' abgelehnt.");
+            if (!await command(session)) Log.Warn($"Spotify rejected '{name}'.");
         }
         catch (Exception ex)
         {
-            Log.Warn($"Befehl '{name}' fehlgeschlagen", ex);
+            Log.Warn($"Command '{name}' failed", ex);
         }
 
         QueueRefresh(reattach: false);
@@ -146,8 +146,8 @@ public sealed class SpotifyMediaService : IDisposable
     private void OnTimelinePropertiesChanged(GsmtcSession sender, TimelinePropertiesChangedEventArgs args) => QueueRefresh(reattach: false);
 
     /// <summary>
-    /// Spotify feuert bei einem Titelwechsel mehrere Ereignisse kurz hintereinander.
-    /// Diese werden zu einer einzigen Aktualisierung zusammengefasst.
+    /// Spotify fires several events in quick succession when the track changes.
+    /// These are coalesced into a single refresh.
     /// </summary>
     private void QueueRefresh(bool reattach)
     {
@@ -180,8 +180,8 @@ public sealed class SpotifyMediaService : IDisposable
         }
         catch (Exception ex)
         {
-            // Passiert z. B., wenn Spotify gerade beendet wird und die Sitzung schon weg ist.
-            Log.Warn("Spotify-Status konnte nicht gelesen werden", ex);
+            // Happens e.g. when Spotify is shutting down and the session is already gone.
+            Log.Warn("Could not read Spotify state", ex);
         }
         finally
         {
@@ -219,7 +219,7 @@ public sealed class SpotifyMediaService : IDisposable
 
         if (wasAvailable != (_session is not null))
         {
-            Log.Info(_session is null ? "Spotify-Sitzung beendet." : $"Spotify-Sitzung gefunden ({_session.SourceAppUserModelId}).");
+            Log.Info(_session is null ? "Spotify session ended." : $"Spotify session found ({_session.SourceAppUserModelId}).");
         }
     }
 
@@ -238,7 +238,7 @@ public sealed class SpotifyMediaService : IDisposable
         if (thumbnailKey != _cachedThumbnailKey)
         {
             _cachedThumbnail = properties?.Thumbnail is { } reference ? await ReadThumbnailAsync(reference) : null;
-            // Spotify liefert das Cover manchmal erst mit dem zweiten Ereignis. Nur cachen, wenn eins da war.
+            // Spotify sometimes only delivers the cover art with the second event. Only cache it if there was one.
             _cachedThumbnailKey = _cachedThumbnail is null ? string.Empty : thumbnailKey;
         }
 
@@ -276,7 +276,7 @@ public sealed class SpotifyMediaService : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Warn("Spotify-Cover konnte nicht gelesen werden", ex);
+            Log.Warn("Could not read Spotify cover art", ex);
             return null;
         }
     }

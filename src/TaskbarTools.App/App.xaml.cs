@@ -21,10 +21,14 @@ public partial class App : Application
 {
     private const string SingleInstanceMutexName = @"Local\TaskbarTools.SingleInstance";
     private const string ShowSettingsEventName = @"Local\TaskbarTools.ShowSettings";
+    private const string ExitEventName = @"Local\TaskbarTools.Exit";
+    private const string ExitArgument = "--exit";
 
     private readonly SettingsStore _settings = new();
     private Mutex? _singleInstanceMutex;
     private EventWaitHandle? _showSettingsEvent;
+    private EventWaitHandle? _exitEvent;
+    private bool _shuttingDown;
     private TrayIcon? _trayIcon;
     private WidgetManager? _widgetManager;
     private WidgetServices? _services;
@@ -38,19 +42,19 @@ public partial class App : Application
     {
         InitializeComponent();
 
-        // Widget-Fenster werden bei Explorer-Neustarts geschlossen und neu erstellt, und es kann Phasen ganz
-        // ohne sichtbares Widget geben. Die App darf deshalb nicht mit dem letzten Fenster beendet werden.
+        // Widget windows are closed and recreated when Explorer restarts, and there can be periods with no
+        // visible widget at all. So the app must not exit when its last window closes.
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
 
         UnhandledException += (_, e) =>
         {
-            Log.Error("Unbehandelte Ausnahme (UI)", e.Exception);
+            Log.Error("Unhandled exception (UI)", e.Exception);
             e.Handled = true;
         };
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("Unbehandelte Ausnahme", e.ExceptionObject as Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("Unhandled exception", e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) =>
         {
-            Log.Error("Nicht beobachtete Task-Ausnahme", e.Exception);
+            Log.Error("Unobserved task exception", e.Exception);
             e.SetObserved();
         };
     }
@@ -59,16 +63,29 @@ public partial class App : Application
     {
         var arguments = Environment.GetCommandLineArgs();
 
-        // Mit Admin-Rechten gestartet, nur um Windows Update zu pausieren/fortzusetzen (Schnellschalter).
+        // Started elevated only to pause/resume Windows Update (quick toggle).
         if (arguments.Contains(WindowsUpdatePause.PauseArgument) || arguments.Contains(WindowsUpdatePause.ResumeArgument))
         {
             Environment.Exit(WindowsUpdatePause.Apply(pause: arguments.Contains(WindowsUpdatePause.PauseArgument)));
             return;
         }
 
-        // "--enable-autostart": vom Installationsskript genutzt. Der Eintrag muss von TaskbarTools selbst kommen,
-        // denn ein Skript, das aus einer MSIX-App heraus läuft (z. B. einem Terminal in einer Store-App),
-        // schreibt HKCU in eine virtuelle Registry, die Windows beim Anmelden nicht sieht.
+        // "--exit": used by the installers to close the running instance cleanly before an update or uninstall.
+        if (arguments.Contains(ExitArgument, StringComparer.OrdinalIgnoreCase))
+        {
+            if (EventWaitHandle.TryOpenExisting(ExitEventName, out var exitEvent))
+            {
+                exitEvent.Set();
+                exitEvent.Dispose();
+                WaitForOtherInstancesToExit(TimeSpan.FromSeconds(10));
+            }
+            Environment.Exit(0);
+            return;
+        }
+
+        // "--enable-autostart": used by the install script. The entry must be written by TaskbarTools itself,
+        // because a script running inside an MSIX app (e.g. a terminal from a Store app) writes HKCU
+        // to a virtualized registry that Windows does not see at sign-in.
         if (arguments.Contains("--enable-autostart", StringComparer.OrdinalIgnoreCase) && Environment.ProcessPath is { } selfPath)
         {
             Autostart.Enable(selfPath);
@@ -77,8 +94,8 @@ public partial class App : Application
         _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var createdNew);
         if (!createdNew)
         {
-            // Zweiter Start (z. B. Doppelklick auf die exe): laufende Instanz zeigt ihre Einstellungen.
-            Log.Info("TaskbarTools läuft bereits – Einstellungen der laufenden Instanz werden geöffnet.");
+            // Second launch (e.g. double-clicking the exe): the running instance shows its settings.
+            Log.Info("TaskbarTools is already running – opening the settings of the running instance.");
             if (EventWaitHandle.TryOpenExisting(ShowSettingsEventName, out var existing))
             {
                 existing.Set();
@@ -88,16 +105,17 @@ public partial class App : Application
             return;
         }
 
-        Log.Info($"TaskbarTools {typeof(App).Assembly.GetName().Version} startet ({Environment.ProcessPath}).");
+        Log.Info($"TaskbarTools {typeof(App).Assembly.GetName().Version} starting ({Environment.ProcessPath}).");
         Log.Info(Autostart.RegisteredPath is { } autostartPath
-            ? $"Autostart: {(Environment.ProcessPath is { } self && Autostart.IsEnabledFor(self) ? "aktiv" : $"zeigt auf andere Kopie ({autostartPath})")}"
-            : "Autostart: nicht eingetragen");
+            ? $"Autostart: {(Environment.ProcessPath is { } self && Autostart.IsEnabledFor(self) ? "enabled" : $"points to another copy ({autostartPath})")}"
+            : "Autostart: not registered");
         _dispatcher = DispatcherQueue.GetForCurrentThread();
         ListenForShowSettings();
 
         _trayIcon = new TrayIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"), "TaskbarTools", BuildTrayMenu);
+        _trayIcon.ExitRequested += Shutdown;
 
-        // Läuft unabhängig von den Widgets, damit er auch während eines Neuaufbaus aktiv ist.
+        // Runs independently of the widgets so it stays active during a rebuild.
         _taskbarGuard = new TaskbarZOrderGuard(() => _settings.Current.TaskbarFixExcludedProcesses);
         if (_settings.Current.TaskbarFixEnabled) _taskbarGuard.Start();
 
@@ -108,14 +126,14 @@ public partial class App : Application
         await startWidgets;
     }
 
-    /// <summary>Gemeinsame Dienste für alle Widgets (gehören der App, nicht den Widgets).</summary>
+    /// <summary>Shared services for all widgets (owned by the app, not by the widgets).</summary>
     private WidgetServices CreateServices()
     {
         QuestService? quest = null;
         var adbPath = AdbLocator.Find(_settings.Current.AdbPath);
         if (adbPath is null)
         {
-            Log.Warn("adb.exe nicht gefunden – Quest-Widget ist deaktiviert. (Installieren: winget install Google.PlatformTools)");
+            Log.Warn("adb.exe not found – Quest widget is disabled. (Install: winget install Google.PlatformTools)");
         }
         else
         {
@@ -137,7 +155,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Log.Error("Spotify-Dienst konnte nicht gestartet werden", ex);
+            Log.Error("Could not start the Spotify service", ex);
         }
 
         if (_adb is null || _services.Quest is null) return;
@@ -148,31 +166,60 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Log.Error("ADB konnte nicht gestartet werden", ex);
+            Log.Error("Could not start ADB", ex);
         }
     }
 
     private void OnQuestWirelessReady(object? sender, string ip)
     {
         var model = _services?.Quest?.State.Model ?? "Quest";
-        _dispatcher.TryEnqueue(() => _trayIcon?.ShowNotification($"{model} per WLAN verbunden", $"Kabel kann ab · {ip}:{QuestService.WirelessPort}"));
+        _dispatcher.TryEnqueue(() => _trayIcon?.ShowNotification($"{model} connected over Wi-Fi", $"You can unplug the cable · {ip}:{QuestService.WirelessPort}"));
+    }
+
+    /// <summary>Waits until the running instance has exited, so the installer can replace its files right away.</summary>
+    private static void WaitForOtherInstancesToExit(TimeSpan timeout)
+    {
+        var name = Path.GetFileNameWithoutExtension(Environment.ProcessPath) ?? "TaskbarTools";
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName(name))
+        {
+            using (process)
+            {
+                if (process.Id == Environment.ProcessId) continue;
+                try
+                {
+                    process.WaitForExit(timeout);
+                }
+                catch (Exception)
+                {
+                    // Process already gone or not accessible.
+                }
+            }
+        }
     }
 
     private void ListenForShowSettings()
     {
         _showSettingsEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSettingsEventName);
+        _exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ExitEventName);
+        WaitHandle[] handles = [_showSettingsEvent, _exitEvent];
         var thread = new Thread(() =>
         {
             try
             {
-                while (_showSettingsEvent.WaitOne())
+                while (true)
                 {
+                    if (WaitHandle.WaitAny(handles) == 1)
+                    {
+                        Log.Info("Exit requested by another process (installer).");
+                        _dispatcher.TryEnqueue(Shutdown);
+                        return;
+                    }
                     _dispatcher.TryEnqueue(ShowSettings);
                 }
             }
             catch (ObjectDisposedException)
             {
-                // App wird beendet.
+                // App is shutting down.
             }
         })
         {
@@ -196,7 +243,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Log.Error("Einstellungen konnten nicht geöffnet werden", ex);
+            Log.Error("Could not open settings", ex);
         }
     }
 
@@ -214,7 +261,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Log.Error("Widget-Editor konnte nicht geöffnet werden", ex);
+            Log.Error("Could not open the widget editor", ex);
         }
     }
 
@@ -222,25 +269,25 @@ public partial class App : Application
     {
         var items = new List<TrayMenuItem>
         {
-            new("Widget-Editor …", ShowEditor),
-            new("Einstellungen …", ShowSettings),
+            new("Widget editor …", ShowEditor),
+            new("Settings …", ShowSettings),
             TrayMenuItem.Separator,
         };
 
         if (_taskbarGuard is not null)
         {
-            items.Add(new("Taskbar immer im Vordergrund halten", ToggleTaskbarGuard, IsChecked: _taskbarGuard.IsRunning));
+            items.Add(new("Keep taskbar always on top", ToggleTaskbarGuard, IsChecked: _taskbarGuard.IsRunning));
             var info = _taskbarGuard.LastCorrection is { } last
-                ? $"   {_taskbarGuard.CorrectionCount}× korrigiert, zuletzt {last:HH:mm}"
-                : "   bisher keine Korrektur nötig";
+                ? $"   Corrected {_taskbarGuard.CorrectionCount}×, last at {last:HH:mm}"
+                : "   No correction needed so far";
             items.Add(new(info, null, IsEnabled: false));
             items.Add(TrayMenuItem.Separator);
         }
 
-        items.Add(new("Widgets neu laden", () => _ = _widgetManager?.RebuildAsync("manuell")));
-        items.Add(new("Log-Ordner öffnen", () => ShellLauncher.OpenFolder(AppPaths.LogDirectory)));
+        items.Add(new("Reload widgets", () => _ = _widgetManager?.RebuildAsync("manual")));
+        items.Add(new("Open log folder", () => ShellLauncher.OpenFolder(AppPaths.LogDirectory)));
         items.Add(TrayMenuItem.Separator);
-        items.Add(new("Beenden", Shutdown));
+        items.Add(new("Exit", Shutdown));
         return items;
     }
 
@@ -255,7 +302,9 @@ public partial class App : Application
 
     private void Shutdown()
     {
-        Log.Info("TaskbarTools wird beendet.");
+        if (_shuttingDown) return;
+        _shuttingDown = true;
+        Log.Info("TaskbarTools is exiting.");
         try
         {
             _editorWindow?.Close();
@@ -269,12 +318,13 @@ public partial class App : Application
             _taskbarGuard?.Dispose();
             _trayIcon?.Dispose();
             _showSettingsEvent?.Dispose();
+            _exitEvent?.Dispose();
             _singleInstanceMutex?.ReleaseMutex();
             _singleInstanceMutex?.Dispose();
         }
         catch (Exception ex)
         {
-            Log.Warn("Fehler beim Aufräumen", ex);
+            Log.Warn("Error during cleanup", ex);
         }
 
         Exit();

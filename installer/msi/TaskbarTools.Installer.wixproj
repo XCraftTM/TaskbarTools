@@ -1,0 +1,24 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!--
+    MSI installer for TaskbarTools (WiX v5). Built by scripts\build-installers.ps1:
+      dotnet build installer\msi\TaskbarTools.Installer.wixproj -c Release -p:ProductVersion=1.0.0 -p:SourceDir=<publish folder>
+  -->
+  <PropertyGroup>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">1.0.0</ProductVersion>
+    <SourceDir Condition="'$(SourceDir)' == ''">$(MSBuildThisFileDirectory)..\..\publish\win-x64</SourceDir>
+    <OutputName>TaskbarTools-$(ProductVersion)-x64</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <DefineConstants>ProductVersion=$(ProductVersion);SourceDir=$(SourceDir)</DefineConstants>
+    <!--
+      Per-user install into %LOCALAPPDATA%\Programs. These ICEs expect registry key paths and RemoveFolder
+      entries for every component in the user profile, which does not fit an app folder with hundreds of files.
+    -->
+    <!-- ICE03: some Windows App SDK DLLs carry a language id in their version resource that ICE03 rejects. -->
+    <SuppressIces>ICE03;ICE38;ICE64;ICE91</SuppressIces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>

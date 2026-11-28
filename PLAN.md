@@ -1,217 +1,217 @@
 # TaskbarTools: Plan
 
-Ein kleines Widget direkt in der Windows-11-Taskbar (über **Deskband11Lib**) mit:
+A small widget directly in the Windows 11 taskbar (via **Deskband11Lib**) with:
 
-1. **Spotify**: aktueller Titel/Interpret/Cover, Play/Pause, Vor, Zurück
-2. **Bluetooth-Kopfhörer**: Akkustand und Verbindungsstatus
-3. **Meta Quest 3**: Akkustand, wenn verbunden, und Restladezeit, wenn sie lädt. Das ist der Port des alten Java-Tools `ChargeTimer`.
-4. **Auto-Wireless-ADB**: Steckt die Quest per USB, wird automatisch Wireless ADB aktiviert und verbunden. Danach kann das Kabel sofort ab.
-5. **Linksklick / Rechtsklick** auf jedes Widget:
-   - Linksklick öffnet ein Detail-Popup.
-   - Rechtsklick öffnet ein Menü mit Schnellaktionen.
-6. **Taskbar-Fix**: Die automatisch ausgeblendete Taskbar soll nicht mehr hinter normalen Fenstern (Steam, Brave …) landen.
+1. **Spotify**: current track/artist/cover, play/pause, next, previous
+2. **Bluetooth headphones**: battery level and connection status
+3. **Meta Quest 3**: battery level when connected, and remaining charge time while charging. This is the port of the old Java tool `ChargeTimer`.
+4. **Auto wireless ADB**: When the Quest is plugged in via USB, wireless ADB is enabled and connected automatically. The cable can be unplugged right after.
+5. **Left click / right click** on every widget:
+   - Left click opens a detail popup.
+   - Right click opens a menu with quick actions.
+6. **Taskbar fix**: The auto-hidden taskbar should no longer end up behind normal windows (Steam, Brave …).
 
-Stand: 27.11.2026
+Status: 2026-11-27
 
 ---
 
-## 1. Rechercheergebnisse
+## 1. Research findings
 
 ### 1.1 Deskband11Lib (airtaxi, MIT)
 
-- **Was sie macht:** Das Fenster deiner App wird per `SetParent` zum Kindfenster von `Shell_TrayWnd` (bzw. `Shell_SecondaryTrayWnd` auf weiteren Monitoren) und wird mit `SetWindowPos`/`SetWindowRgn` in die freie Fläche der Taskbar gesetzt. Die Positionen der Buttons kommen über UI Automation (`StartButton`, Widgets, App-Buttons).
-- **Pakete:** `Deskband11Lib.WinUI` oder `Deskband11Lib.Wpf` (beide ziehen `Deskband11Lib.Core` mit). Repo-Version 1.5.1.
-- **Voraussetzungen:** Windows 11, **.NET 10** (`net10.0-windows10.0.26100.0`), für WinUI zusätzlich Windows App SDK 2.2.
-  Auf deinem PC: .NET SDK 10.0.404 ✅, Windows Build 26300 ✅.
-- **Minimaler Code:**
+- **What it does:** The app's window becomes a child window of `Shell_TrayWnd` (or `Shell_SecondaryTrayWnd` on additional monitors) via `SetParent` and is placed into the free area of the taskbar with `SetWindowPos`/`SetWindowRgn`. The button positions come from UI Automation (`StartButton`, widgets, app buttons).
+- **Packages:** `Deskband11Lib.WinUI` or `Deskband11Lib.Wpf` (both pull in `Deskband11Lib.Core`). Repo version 1.5.1.
+- **Requirements:** Windows 11, **.NET 10** (`net10.0-windows10.0.26100.0`), plus Windows App SDK 2.2 for WinUI.
+  Tested with .NET SDK 10.0.404 ✅ and Windows build 26300 ✅.
+- **Minimal code:**
   ```csharp
   var host = new TaskbarContentHost(window, rootElement, new TaskbarContentHostOptions
   {
       PreferredWidth = 360,
       PreferredHeight = 48,
       Placement = TaskbarContentPlacement.Auto,
-      PreferredMonitorIdentity = 0, // 0 = Hauptmonitor
+      PreferredMonitorIdentity = 0, // 0 = primary monitor
   });
   await host.AttachWhenLayoutReadyAsync();
   window.Activate();
   ```
-- **Was die App selbst erledigen muss:**
-  - `TaskbarWindowRecreationRequired` behandeln, wenn Explorer neu startet, sich die DPI ändert oder ein Monitor getrennt wird: Fenster neu bauen und den Host neu anhängen.
-  - Vertikale Taskbar (`IsTaskbarVertical`): kompakteres Layout.
-- **Nicht dokumentiert:** Verhalten bei Auto-Hide und Theme (hell/dunkel) unter WinUI/WPF. Weil das Widget ein Kindfenster der Taskbar ist, sollte es mit ihr ein- und ausblenden. Das muss in Phase 1 getestet werden.
-- **Reife:** junges Projekt (~50 Sterne), keine offenen Issues.
+- **What the app has to handle itself:**
+  - Handle `TaskbarWindowRecreationRequired` when Explorer restarts, the DPI changes or a monitor is disconnected: rebuild the window and re-attach the host.
+  - Vertical taskbar (`IsTaskbarVertical`): more compact layout.
+- **Not documented:** Behavior with auto-hide and theme (light/dark) under WinUI/WPF. Since the widget is a child window of the taskbar, it should show and hide along with it. This has to be tested in phase 1.
+- **Maturity:** young project (~50 stars), no open issues.
 
-### 1.2 Spotify-Steuerung: Windows-Medien-API (ohne Spotify-Login)
+### 1.2 Spotify control: Windows media API (no Spotify login)
 
-- `Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager` (GSMTC) liefert alle Mediensitzungen. Das ist dieselbe Quelle, die auch das Lautstärke-Popup von Windows nutzt.
-- Die Spotify-Sitzung wird über `SourceAppUserModelId` gefunden (enthält „Spotify“).
-- Daten: `TryGetMediaPropertiesAsync()` (Titel, Interpret, Album, `Thumbnail` = Cover), `GetPlaybackInfo()`, `GetTimelineProperties()`.
-- Steuerung: `TryTogglePlayPauseAsync()`, `TrySkipNextAsync()`, `TrySkipPreviousAsync()`.
-- Events statt Abfragen in Schleife: `SessionsChanged`, `MediaPropertiesChanged`, `PlaybackInfoChanged`.
-- **Vorteil:** kein OAuth, keine Spotify-Developer-App, kein Premium nötig.
-- **Grenzen:** kein Like, keine Playlists, keine Geräteauswahl. Das ginge nur über die Spotify Web API (OAuth, für Steuerung Premium nötig). Das ist eine spätere Option.
-- **Extra (optional):** Lautstärke nur für Spotify über die Core-Audio-Sitzung des Spotify-Prozesses (z. B. NAudio `AudioSessionManager`).
+- `Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager` (GSMTC) provides all media sessions. This is the same source the Windows volume flyout uses.
+- The Spotify session is found via `SourceAppUserModelId` (contains "Spotify").
+- Data: `TryGetMediaPropertiesAsync()` (title, artist, album, `Thumbnail` = cover), `GetPlaybackInfo()`, `GetTimelineProperties()`.
+- Control: `TryTogglePlayPauseAsync()`, `TrySkipNextAsync()`, `TrySkipPreviousAsync()`.
+- Events instead of polling in a loop: `SessionsChanged`, `MediaPropertiesChanged`, `PlaybackInfoChanged`.
+- **Advantage:** no OAuth, no Spotify developer app, no Premium required.
+- **Limits:** no like, no playlists, no device selection. That would only be possible via the Spotify Web API (OAuth, Premium required for control). That is a later option.
+- **Extra (optional):** Spotify-only volume via the Core Audio session of the Spotify process (e.g. NAudio `AudioSessionManager`).
 
-### 1.3 Bluetooth-Akku und Verbindung: auf deinem PC getestet ✅
+### 1.3 Bluetooth battery and connection: verified ✅
 
-Mit PowerShell geprüft (`Get-PnpDeviceProperty`):
+Checked with PowerShell (`Get-PnpDeviceProperty`):
 
-| Gerät / Knoten | Eigenschaft | Wert |
+| Device / node | Property | Value |
 |---|---|---|
-| `JBL Tune 770NC Hands-Free AG` (`BTHENUM\{0000111E-…}`) | Akku `{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2` | **10 %** |
-| `JBL Tune 770NC` (`BTHENUM\DEV_AABBCCDDEEFF`) | Verbunden `{83DA6326-97A6-4088-9453-A1923F573B29} 15` | **True** |
+| `JBL Tune 770NC Hands-Free AG` (`BTHENUM\{0000111E-…}`) | Battery `{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2` | **10 %** |
+| `JBL Tune 770NC` (`BTHENUM\DEV_AABBCCDDEEFF`) | Connected `{83DA6326-97A6-4088-9453-A1923F573B29} 15` | **True** |
 
-- Der **Akku** hängt am **Hands-Free-AG-Knoten** (HFP). Der **Verbindungsstatus** hängt am Hauptknoten `DEV_<MAC>`.
-- Ist das Gerät getrennt, steht dort der **letzte bekannte** Akkuwert. Darum immer zusammen mit dem Verbindungsstatus anzeigen.
-- Funktioniert nur bei Kopfhörern mit HFP-Akkumeldung. Die JBL kann das. BLE-Geräte (z. B. der Xbox-Controller, 97 %) melden den Akku auf demselben Schlüssel am `BTHLE`-Knoten, später auch über den GATT Battery Service möglich.
-- **Umsetzung (ohne WMI, das ist langsam und hat Handle-Lecks):**
-  - Verbindung über Events: `BluetoothDevice.FromBluetoothAddressAsync(addr)` → `ConnectionStatus` + `ConnectionStatusChanged`.
-  - Akku: `DeviceInformation.CreateFromIdAsync(id, ["{104EA319-…} 2"], DeviceInformationKind.Device)` alle 60 s abfragen und zusätzlich direkt nach jedem Verbindungsereignis. Alternative: `CM_Get_DevNode_PropertyW` per P/Invoke.
-  - Geräteauswahl: Die gekoppelten Geräte werden aufgelistet, du wählst die Kopfhörer einmal in den Einstellungen aus.
+- The **battery** is on the **Hands-Free AG node** (HFP). The **connection status** is on the main node `DEV_<MAC>`.
+- When the device is disconnected, the **last known** battery value remains there. So always show it together with the connection status.
+- Only works for headphones that report their battery via HFP. The JBL does. BLE devices (e.g. an Xbox controller, 97 %) report the battery under the same key on the `BTHLE` node; the GATT Battery Service is also possible later.
+- **Implementation (without WMI, which is slow and leaks handles):**
+  - Connection via events: `BluetoothDevice.FromBluetoothAddressAsync(addr)` → `ConnectionStatus` + `ConnectionStatusChanged`.
+  - Battery: poll `DeviceInformation.CreateFromIdAsync(id, ["{104EA319-…} 2"], DeviceInformationKind.Device)` every 60 s and additionally right after every connection event. Alternative: `CM_Get_DevNode_PropertyW` via P/Invoke.
+  - Device selection: the paired devices are listed, and the headphones are selected once in the settings.
 
-### 1.4 Quest 3: altes Java-Tool (`DisplayTimeLeftAndroid/ChargeTimer.java`)
+### 1.4 Quest 3: old Java tool (`DisplayTimeLeftAndroid/ChargeTimer.java`)
 
-**Was es heute macht:** ein Swing-Fenster (immer im Vordergrund), das alle 10 s `adb shell dumpsys battery` ausführt und Folgendes auswertet:
+**What it does today:** a Swing window (always on top) that runs `adb shell dumpsys battery` every 10 s and evaluates:
 
-- `level`, `Charge counter` (µAh), `Max charging current` (µA), `Max charging voltage` (µV), `voltage` (mV), `status: 2` = lädt
-- **Laderate:**
-  - Bevorzugt aus der Änderung von `Charge counter` über die Zeit (mindestens 30 s Abstand), exponentiell geglättet mit 0,65 / 0,35.
-  - Rückfall: Eingangsleistung Vin × Iin × 0,91 Wirkungsgrad ÷ Akkuspannung.
-- **Kapazität:** `counter / (level/100)`
-- **Restzeit mit CC/CV-Modell:**
-  - Bis 85 % mit voller Rate, die letzten 15 % mit halber Rate.
-  - Liegt der Akku schon über 85 %, wird alles mit halber Rate gerechnet.
-- Anzeige: Restzeit, %, W · mA, mAh-Stand
+- `level`, `Charge counter` (µAh), `Max charging current` (µA), `Max charging voltage` (µV), `voltage` (mV), `status: 2` = charging
+- **Charge rate:**
+  - Preferably from the change of `Charge counter` over time (at least 30 s apart), exponentially smoothed with 0.65 / 0.35.
+  - Fallback: input power Vin × Iin × 0.91 efficiency ÷ battery voltage.
+- **Capacity:** `counter / (level/100)`
+- **Remaining time with a CC/CV model:**
+  - Full rate up to 85 %, half rate for the last 15 %.
+  - If the battery is already above 85 %, everything is calculated at half rate.
+- Display: remaining time, %, W · mA, mAh level
 
-**Port nach C#:** Die Logik wird 1:1 als `QuestChargeEstimator` übernommen (reine Rechnung, gut mit Unit-Tests abzusichern).
+**Port to C#:** The logic is carried over 1:1 as `QuestChargeEstimator` (pure calculation, easy to cover with unit tests).
 
-Zwei Fehler werden dabei mit behoben:
+Two bugs get fixed along the way:
 
-- `adb shell` ohne `-s <serial>` scheitert, sobald zwei Geräte verbunden sind. Das passiert, wenn die Quest per USB **und** WLAN dranhängt, oder wenn dein S25 auch per ADB verbunden ist.
-- Der Kommentar sagt 30 s, der Code fragt alle 10 s ab.
+- `adb shell` without `-s <serial>` fails as soon as two devices are connected. That happens when the Quest is attached via USB **and** Wi-Fi, or when a phone is also connected via ADB.
+- The comment says 30 s, but the code polls every 10 s.
 
-`adb` ist bei dir installiert: winget `Google.PlatformTools`, Version 36.0.2.
+`adb` can be installed via winget (`Google.PlatformTools`); tested with version 36.0.2.
 
-### 1.5 ADB und Auto-Wireless-ADB
+### 1.5 ADB and auto wireless ADB
 
-- **Bibliothek:** `AdvancedSharpAdbClient` (NuGet, unterstützt .NET 10). Sie spricht direkt mit dem adb-Server-Protokoll, statt `adb.exe` zu starten und die Ausgabe zu parsen.
-  - `DeviceMonitor` meldet Geräte per Event: `DeviceConnected`, `DeviceDisconnected`, `DeviceChanged`.
-  - Der adb-Server wird bei Bedarf mit `AdbServer.StartServer(pfad-zu-adb.exe)` gestartet.
-- **Ablauf Auto-Wireless (Meta-Doku):**
-  1. Gerät taucht per USB auf (Seriennummer ohne `:`), Status `device`, Modell `Quest 3`.
-     Erkennung über `getprop ro.product.model` / `ro.product.manufacturer` = Oculus.
-  2. IP ermitteln: `ip route`, die Adresse hinter `src` in der `wlan0`-Zeile.
-  3. `tcpip 5555`: adbd startet neu, USB ist kurz weg und kommt wieder.
-  4. `connect <ip>:5555`, dann prüfen, ob `<ip>:5555` als `device` erscheint.
-  5. Hinweis „🟢 Kabel kann ab“ als Windows-Benachrichtigung und im Widget.
-- **Doppelte Einträge:** Bei USB + WLAN taucht dieselbe Quest zweimal auf. Zusammengeführt wird sie über `ro.serialno`. Für Abfragen wird USB bevorzugt, sonst WLAN.
-- **Wiederverbinden:**
-  - Letzte IP merken. Bricht die WLAN-Verbindung ab (Standby), wird alle 30–60 s `connect` versucht, mit Backoff.
-  - Nach einem **Neustart der Quest ist tcpip wieder aus**. Dann muss einmal USB dran, das Widget zeigt das an.
-- **Voraussetzungen:** Entwicklermodus an der Quest, USB-Debugging einmal erlaubt („Immer erlauben“).
-- **Extra aus ADB:** Temperatur (`dumpsys battery` → `temperature`), Speicher frei, aktuelle App (`dumpsys activity`). Akkustand der Controller ist auf der Quest nicht dokumentiert und muss erst ausprobiert werden.
+- **Library:** `AdvancedSharpAdbClient` (NuGet, supports .NET 10). It talks the adb server protocol directly instead of starting `adb.exe` and parsing its output.
+  - `DeviceMonitor` reports devices via events: `DeviceConnected`, `DeviceDisconnected`, `DeviceChanged`.
+  - The adb server is started on demand with `AdbServer.StartServer(path-to-adb.exe)`.
+- **Auto wireless sequence (Meta docs):**
+  1. Device appears via USB (serial without `:`), state `device`, model `Quest 3`.
+     Detection via `getprop ro.product.model` / `ro.product.manufacturer` = Oculus.
+  2. Determine the IP: `ip route`, the address after `src` in the `wlan0` line.
+  3. `tcpip 5555`: adbd restarts, USB disappears briefly and comes back.
+  4. `connect <ip>:5555`, then check that `<ip>:5555` shows up as `device`.
+  5. "🟢 Cable can be unplugged" notice as a Windows notification and in the widget.
+- **Duplicate entries:** With USB + Wi-Fi the same Quest shows up twice. It is merged via `ro.serialno`. Queries prefer USB, otherwise Wi-Fi.
+- **Reconnecting:**
+  - Remember the last IP. If the Wi-Fi connection drops (standby), try `connect` every 30–60 s with backoff.
+  - After a **restart of the Quest, tcpip is off again**. USB has to be plugged in once; the widget shows this.
+- **Requirements:** developer mode on the Quest, USB debugging allowed once ("Always allow").
+- **Extras from ADB:** temperature (`dumpsys battery` → `temperature`), free storage, current app (`dumpsys activity`). Controller battery level is not documented on the Quest and needs to be tried out first.
 
-### 1.6 Linksklick- und Rechtsklick-Popups
+### 1.6 Left-click and right-click popups
 
-- Ein Widget ist ein **Kindfenster der Taskbar** und durch `SetWindowRgn` beschnitten. WinUI-Flyouts würden darin abgeschnitten oder falsch platziert.
-- **Lösung:** eigene, randlose Top-Level-Fenster, genau wie die Windows-eigenen Taskbar-Flyouts:
-  - **Detail-Popup** (Linksklick):
-    - Acrylic/Mica-Hintergrund, über dem Widget verankert, rechnet ab `TaskbarEdge`.
-    - Schließt sich bei Fokusverlust (`WM_ACTIVATE` / `Activated` → Deactivated) oder mit Esc.
-  - **Schnellaktionsmenü** (Rechtsklick): entweder dasselbe Popup-Fenster im kompakten Menü-Stil oder ein natives `TrackPopupMenuEx`. Native ist am robustesten, sieht aber weniger nach Windows 11 aus.
-- Jedes Widget liefert dafür über eine gemeinsame Schnittstelle (siehe 2.) eine **kompakte Ansicht**, eine **Detailansicht** und eine **Liste von Aktionen**.
+- A widget is a **child window of the taskbar** and clipped by `SetWindowRgn`. WinUI flyouts would be cut off or misplaced inside it.
+- **Solution:** custom borderless top-level windows, just like the built-in Windows taskbar flyouts:
+  - **Detail popup** (left click):
+    - Acrylic/Mica background, anchored above the widget, positioned based on `TaskbarEdge`.
+    - Closes on focus loss (`WM_ACTIVATE` / `Activated` → Deactivated) or with Esc.
+  - **Quick action menu** (right click): either the same popup window in a compact menu style or a native `TrackPopupMenuEx`. Native is the most robust but looks less like Windows 11.
+- Each widget provides a **compact view**, a **detail view** and a **list of actions** through a common interface (see 2.).
 
-**Geplante Inhalte:**
+**Planned contents:**
 
-| Widget | Linksklick: Details | Rechtsklick: Schnellaktionen |
+| Widget | Left click: details | Right click: quick actions |
 |---|---|---|
-| Spotify | großes Cover, Fortschrittsbalken, Shuffle/Repeat (`TryChangeShuffleActiveAsync`, `TryChangeAutoRepeatModeAsync`), Spotify-Lautstärke | Spotify öffnen, Vor/Zurück, Titel + Interpret kopieren |
-| Kopfhörer | Akku, verbunden seit / zuletzt gesehen, Gerätename | Bluetooth-Einstellungen öffnen (`ms-settings:bluetooth`), anderes Gerät wählen, *später:* verbinden/trennen (undokumentiert, evtl. Admin nötig) |
-| Quest 3 | Akku, Restzeit, W · mA, mAh, Temperatur, USB/WLAN, IP, Akkuverlauf als Mini-Diagramm | Wireless ADB jetzt aktivieren, WLAN trennen, IP kopieren, `scrcpy` starten (falls installiert), Neustart (mit Rückfrage) |
-| Taskbar-Fix | (im Tray-Menü) Status, letzte Eingriffe, Diagnose-Log öffnen | Fix an/aus, Diagnose an/aus |
+| Spotify | large cover, progress bar, shuffle/repeat (`TryChangeShuffleActiveAsync`, `TryChangeAutoRepeatModeAsync`), Spotify volume | open Spotify, next/previous, copy title + artist |
+| Headphones | battery, connected since / last seen, device name | open Bluetooth settings (`ms-settings:bluetooth`), choose another device, *later:* connect/disconnect (undocumented, may require admin) |
+| Quest 3 | battery, remaining time, W · mA, mAh, temperature, USB/Wi-Fi, IP, battery history as a mini chart | enable wireless ADB now, disconnect Wi-Fi, copy IP, start `scrcpy` (if installed), restart (with confirmation) |
+| Taskbar fix | (in the tray menu) status, recent interventions, open diagnostic log | fix on/off, diagnostics on/off |
 
-### 1.7 Taskbar verschwindet hinter Fenstern
+### 1.7 Taskbar disappears behind windows
 
-**Ursache:** Explorer hat einen internen „Rude Window Manager“. Meint er, auf einem Monitor läuft eine Vollbild-App, nimmt er der Taskbar das `WS_EX_TOPMOST`. Er stützt sich auf Shell-Hook-Meldungen (`HSHELL_WINDOWACTIVATED`, `HSHELL_RUDEAPPACTIVATED`, undokumentiert `0x35`/`0x36` für Vollbild an/aus) und schaut nach, welches Fenster auf dem Monitor oben liegt. Zwei bekannte Fehlerfälle:
+**Cause:** Explorer has an internal "Rude Window Manager". If it thinks a fullscreen app is running on a monitor, it removes `WS_EX_TOPMOST` from the taskbar. It relies on shell hook messages (`HSHELL_WINDOWACTIVATED`, `HSHELL_RUDEAPPACTIVATED`, undocumented `0x35`/`0x36` for fullscreen on/off) and checks which window is on top on the monitor. Two known failure cases:
 
-- **A) Unsichtbare Vollbild-Overlays:** Fenster mit `WS_EX_LAYERED` + `WS_EX_TRANSPARENT`/`WS_EX_NOACTIVATE` über den ganzen Bildschirm (z. B. NVIDIA-Overlay, Game-Overlays) gelten als „Vollbild“.
-- **B) Race Condition:** Wird ein minimiertes Fenster aktiviert, steht es kurz noch bei (-32000, -32000). Explorer wertet dann das falsche Fenster aus und korrigiert sich erst bei der nächsten Aktivierung. Chromium-Browser (Brave!) sind dafür anfällig.
+- **A) Invisible fullscreen overlays:** Windows with `WS_EX_LAYERED` + `WS_EX_TRANSPARENT`/`WS_EX_NOACTIVATE` covering the whole screen (e.g. NVIDIA overlay, game overlays) count as "fullscreen".
+- **B) Race condition:** When a minimized window is activated, it is briefly still at (-32000, -32000). Explorer then evaluates the wrong window and only corrects itself on the next activation. Chromium browsers (Brave!) are prone to this.
 
-Auf deinem PC laufen gerade `nvcontainer` (NVIDIA), `steamwebhelper` und Brave, also typische Auslöser. Beim Test war kein transparentes Vollbild-Overlay sichtbar. Der Fehler muss also beim nächsten Auftreten mitgeloggt werden (siehe Phase 4a).
+On the test machine, `nvcontainer` (NVIDIA), `steamwebhelper` and Brave were running, all typical triggers. No transparent fullscreen overlay was visible during the test, so the bug has to be logged the next time it occurs (see phase 4a).
 
-**Bekannter Fix (RudeWindowFixer, dechamps):**
+**Known fix (RudeWindowFixer, dechamps):**
 
-1. Unsichtbares Message-Fenster + `RegisterShellHookWindow`.
-2. Bei jeder Shell-Hook-Meldung einen 50-ms-Timer starten (Entprellung).
-3. Im Timer:
-   - Alle sichtbaren Layered+Transparent/NoActivate-Fenster mit der Property `NonRudeHWND` markieren und für jedes `0x36` (Vollbild aus) senden.
-   - Danach `HSHELL_MONITORCHANGED` senden, damit Explorer den Zustand neu berechnet.
-   - Senden über `BroadcastSystemMessage(BSF_POSTMESSAGE, BSM_APPLICATIONS, RegisterWindowMessage("SHELLHOOK"), …)`.
+1. Invisible message window + `RegisterShellHookWindow`.
+2. On every shell hook message, start a 50 ms timer (debouncing).
+3. In the timer:
+   - Mark all visible layered+transparent/noactivate windows with the property `NonRudeHWND` and send `0x36` (fullscreen off) for each.
+   - Then send `HSHELL_MONITORCHANGED` so Explorer recalculates its state.
+   - Send via `BroadcastSystemMessage(BSF_POSTMESSAGE, BSM_APPLICATIONS, RegisterWindowMessage("SHELLHOOK"), …)`.
 
-Getestet hat der Autor das nur unter 21H2. Ein Issue vom Juni 2026 meldet „funktioniert nicht mehr“. **Darauf allein verlassen wir uns nicht.**
+The author only tested this on 21H2. An issue from June 2026 reports "no longer works". **We do not rely on it alone.**
 
-**Unser Ansatz, mehrstufig:**
+**Our approach, in stages:**
 
-1. **Explorer neu rechnen lassen**, wie oben beschrieben. Das ist sauber, Explorer korrigiert sich selbst.
-2. **Wächter als Rückfallebene:**
-   - Über `SetWinEventHook(EVENT_SYSTEM_FOREGROUND, …)` und einen Mausrand-Check (Taskbar fährt ein) prüfen, ob `Shell_TrayWnd` sein `WS_EX_TOPMOST` verloren hat.
-   - Wenn ja **und keine echte Vollbild-App läuft**, `SetWindowPos(tray, HWND_TOPMOST, 0,0,0,0, SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE)`. Das gilt für alle `Shell_*TrayWnd`.
-   - Echtes Vollbild erkennen: `SHQueryUserNotificationState` (`QUNS_RUNNING_D3D_FULL_SCREEN`, `QUNS_BUSY`, `QUNS_PRESENTATION_MODE`) und der Vordergrund-Fensterrahmen deckt den ganzen Monitor ab.
-   - Ausnahmeliste für Prozesse (Spiele, Videoplayer) in den Einstellungen.
-3. **Diagnose-Log:** Wenn der Wächter eingreift, protokollieren, welches Fenster auf dem Monitor oben lag (Prozess, Klasse, Stile). So findest du den echten Übeltäter (z. B. Steam-Overlay, NVIDIA, Game Bar).
+1. **Make Explorer recalculate**, as described above. This is clean; Explorer corrects itself.
+2. **Guard as a fallback:**
+   - Use `SetWinEventHook(EVENT_SYSTEM_FOREGROUND, …)` and a mouse-edge check (taskbar slides in) to detect whether `Shell_TrayWnd` has lost its `WS_EX_TOPMOST`.
+   - If so **and no real fullscreen app is running**, call `SetWindowPos(tray, HWND_TOPMOST, 0,0,0,0, SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE)`. This applies to all `Shell_*TrayWnd`.
+   - Detect real fullscreen: `SHQueryUserNotificationState` (`QUNS_RUNNING_D3D_FULL_SCREEN`, `QUNS_BUSY`, `QUNS_PRESENTATION_MODE`) and the foreground window's frame covering the whole monitor.
+   - Exclusion list for processes (games, video players) in the settings.
+3. **Diagnostic log:** When the guard intervenes, log which window was on top on the monitor (process, class, styles). This reveals the real culprit (e.g. Steam overlay, NVIDIA, Game Bar).
 
-Weitere Hinweise: Xbox Game Bar und „Optimierungen für Spiele im Fenstermodus“ werden in Microsoft-Foren ebenfalls als Auslöser genannt. Ein Abschalten-Test lohnt sich.
+Further notes: Xbox Game Bar and "Optimizations for windowed games" are also mentioned as triggers in Microsoft forums. Testing with them turned off is worthwhile.
 
 ---
 
-## 2. Technische Entscheidungen
+## 2. Technical decisions
 
-| Thema | Entscheidung | Begründung |
+| Topic | Decision | Reason |
 |---|---|---|
-| UI | **WinUI 3** (Windows App SDK, unpackaged) | Hauptziel der Library, Fluent-Optik wie die Taskbar, NativeAOT möglich. WPF wäre die einfachere Alternative. |
-| Sprache | C# / .NET 10 | Vorgabe der Library |
-| Tray-Icon | `H.NotifyIcon.WinUI` | Einstellungen, Neustart des Widgets, Beenden |
-| Einstellungen | JSON in `%AppData%\TaskbarTools\settings.json` | einfach |
-| Autostart | `HKCU\…\Run` | kein Admin nötig |
-| Logs | Datei in `%LocalAppData%\TaskbarTools\logs` | für Taskbar-Diagnose |
-| ADB | **Umgesetzt:** direkt die vorhandene `adb.exe` (Pfad automatisch suchen oder einstellbar), Geräte-Events über `adb track-devices` | Statt `AdvancedSharpAdbClient`: keine Zusatzabhängigkeit, garantiert derselbe adb-Server wie auf der Kommandozeile |
-| Popups | eigene randlose Top-Level-Fenster | Flyouts im Kindfenster der Taskbar würden abgeschnitten |
+| UI | **WinUI 3** (Windows App SDK, unpackaged) | Main target of the library, Fluent look like the taskbar, NativeAOT possible. WPF would be the simpler alternative. |
+| Language | C# / .NET 10 | Required by the library |
+| Tray icon | `H.NotifyIcon.WinUI` | Settings, restarting the widget, exit |
+| Settings | JSON in `%AppData%\TaskbarTools\settings.json` | simple |
+| Autostart | `HKCU\…\Run` | no admin required |
+| Logs | File in `%LocalAppData%\TaskbarTools\logs` | for taskbar diagnostics |
+| ADB | **Implemented:** the existing `adb.exe` directly (path detected automatically or configurable), device events via `adb track-devices` | Instead of `AdvancedSharpAdbClient`: no extra dependency, guaranteed to be the same adb server as on the command line |
+| Popups | custom borderless top-level windows | Flyouts inside the taskbar's child window would be cut off |
 
-**Widget-Schnittstelle**, damit neue Widgets einfach dazukommen:
+**Widget interface**, so new widgets are easy to add:
 
 ```csharp
 public interface ITaskbarWidget
 {
     string Id { get; }
-    bool IsVisible { get; }                 // z. B. Quest nur, wenn bekannt/verbunden
-    UIElement CreateCompactView();          // in der Taskbar
-    UIElement CreateDetailView();           // Linksklick-Popup
-    IReadOnlyList<WidgetAction> GetActions(); // Rechtsklick-Menü
+    bool IsVisible { get; }                 // e.g. Quest only when known/connected
+    UIElement CreateCompactView();          // in the taskbar
+    UIElement CreateDetailView();           // left-click popup
+    IReadOnlyList<WidgetAction> GetActions(); // right-click menu
 }
 ```
 
-**Umgesetzt (Phase 1):** **Ein Fenster und ein `TaskbarContentHost` pro Widget.** Jedes Widget hat damit einen eigenen Slot der Library, Reihenfolge über `ManualSlotPriority` = `Order`.
-- Grund: `PreferredWidth` wird nur beim Anhängen gelesen. Mit einem gemeinsamen Host müsste bei jedem Ein- oder Ausblenden eines Widgets (z. B. Quest) alles neu aufgebaut werden.
-- Bei Explorer-Neustart, DPI-Wechsel oder Monitorwechsel baut `WidgetManager` alle Fenster neu auf.
+**Implemented (phase 1):** **One window and one `TaskbarContentHost` per widget.** Each widget thus gets its own slot in the library, ordered via `ManualSlotPriority` = `Order`.
+- Reason: `PreferredWidth` is only read when attaching. With a shared host, everything would have to be rebuilt whenever a widget (e.g. Quest) is shown or hidden.
+- On Explorer restart, DPI change or monitor change, `WidgetManager` rebuilds all windows.
 
-**Projektstruktur:**
+**Project structure:**
 
 ```
 TaskbarTools.slnx
 src/
-  TaskbarTools.App/          WinUI 3: App, Tray-Icon, Deskband-Host, Views
-    Widgets/SpotifyWidget/     Compact.xaml, Details.xaml, Aktionen
+  TaskbarTools.App/          WinUI 3: app, tray icon, deskband host, views
+    Widgets/SpotifyWidget/     Compact.xaml, Details.xaml, actions
     Widgets/HeadsetWidget/
     Widgets/QuestWidget/
-    Popups/PopupWindow.cs      randloses Fenster, Verankerung an der Taskbar
+    Popups/PopupWindow.cs      borderless window, anchored to the taskbar
     Views/SettingsWindow.xaml
-  TaskbarTools.Core/         ohne UI, testbar
+  TaskbarTools.Core/         no UI, testable
     Media/SpotifyMediaService.cs
     Bluetooth/BluetoothBatteryService.cs
-    Adb/AdbService.cs              Server starten, DeviceMonitor, Befehle mit -s
-    Adb/WirelessAdbAutomator.cs    USB erkannt → tcpip → connect, Wiederverbinden
-    Quest/QuestBatteryService.cs   dumpsys battery abfragen + parsen
-    Quest/QuestChargeEstimator.cs  Port der Java-Logik (CC/CV)
+    Adb/AdbService.cs              start server, DeviceMonitor, commands with -s
+    Adb/WirelessAdbAutomator.cs    USB detected → tcpip → connect, reconnecting
+    Quest/QuestBatteryService.cs   query + parse dumpsys battery
+    Quest/QuestChargeEstimator.cs  port of the Java logic (CC/CV)
     Taskbar/RudeWindowFixer.cs
     Taskbar/TaskbarTopmostGuard.cs
     Taskbar/FullscreenDetector.cs
@@ -221,92 +221,92 @@ tests/
   TaskbarTools.Core.Tests/
 ```
 
-Der Taskbar-Fix läuft **unabhängig vom Widget**. Er funktioniert also auch, wenn das Widget wegen eines Explorer-Neustarts gerade neu angehängt wird.
+The taskbar fix runs **independently of the widget**. So it also works while the widget is being re-attached after an Explorer restart.
 
 ---
 
-## 3. Phasen
+## 3. Phases
 
-### Phase 0: Gerüst
-- Solution, Projekte, NuGet-Pakete, Tray-Icon mit „Beenden“
-- Prüfen, dass das WinUI-Beispiel der Library auf deinem System läuft
-- **Fertig wenn:** App startet und beendet sich sauber über das Tray-Icon.
+### Phase 0: Scaffolding
+- Solution, projects, NuGet packages, tray icon with "Exit"
+- Verify that the library's WinUI sample runs on the target system
+- **Done when:** The app starts and exits cleanly via the tray icon.
 
-### Phase 1: Deskband-Host
-- Leeres Widget (z. B. „Hallo“) mit `TaskbarContentHost` in der Taskbar
-- `TaskbarWindowRecreationRequired` → Fenster neu aufbauen
-- Transparenter Hintergrund, Hell/Dunkel-Theme der Taskbar übernehmen
-- **Testen:** Auto-Hide (blendet das Widget mit aus?), Explorer-Neustart, zweiter Monitor, DPI-Wechsel
-- **Fertig wenn:** Das Widget überlebt `taskkill /f /im explorer.exe` und Auto-Hide.
+### Phase 1: Deskband host
+- Empty widget (e.g. "Hello") with `TaskbarContentHost` in the taskbar
+- `TaskbarWindowRecreationRequired` → rebuild the window
+- Transparent background, adopt the taskbar's light/dark theme
+- **Test:** auto-hide (does the widget hide too?), Explorer restart, second monitor, DPI change
+- **Done when:** The widget survives `taskkill /f /im explorer.exe` and auto-hide.
 
 ### Phase 2: Spotify
-- `SpotifyMediaService`: Sitzung finden, Events abonnieren, Cover als Bitmap laden
-- UI: Cover (32 px), Titel/Interpret (Lauftext oder abgeschnitten), ⏮ ⏯ ⏭
-- Zustände: „Spotify nicht offen“, „pausiert“, „spielt“
-- Optional: Mausrad = Spotify-Lautstärke, Klick aufs Cover = Spotify in den Vordergrund holen
-- **Fertig wenn:** Titelwechsel erscheint sofort und alle drei Knöpfe funktionieren.
+- `SpotifyMediaService`: find the session, subscribe to events, load the cover as a bitmap
+- UI: cover (32 px), title/artist (marquee or truncated), ⏮ ⏯ ⏭
+- States: "Spotify not open", "paused", "playing"
+- Optional: mouse wheel = Spotify volume, click on the cover = bring Spotify to the foreground
+- **Done when:** Track changes show up immediately and all three buttons work.
 
-### Phase 3: Bluetooth-Akku
-- `BluetoothBatteryService`: gekoppelte Geräte auflisten, gewähltes Gerät überwachen
-- Verbindung per Event, Akku alle 60 s abfragen und bei jedem Verbinden
-- UI: Kopfhörer-Symbol + Prozent. Ausgegraut, wenn getrennt (letzter Wert in Klammern). Warnfarbe unter 20 %.
-- Tooltip: Gerätename, Zeitpunkt der letzten Aktualisierung
-- **Fertig wenn:** Ein- und Ausschalten der JBL wird innerhalb weniger Sekunden angezeigt und der Akkuwert stimmt mit den Windows-Einstellungen überein.
+### Phase 3: Bluetooth battery
+- `BluetoothBatteryService`: list paired devices, monitor the selected device
+- Connection via events, battery polled every 60 s and on every connect
+- UI: headphone icon + percent. Grayed out when disconnected (last value in parentheses). Warning color below 20 %.
+- Tooltip: device name, time of the last update
+- **Done when:** Turning the headphones on and off is shown within a few seconds and the battery value matches the Windows settings.
 
-### Phase 3b: Klick-Interaktion (direkt nach Phase 1 möglich)
-- `PopupWindow`: randlos, Acrylic, über dem Widget verankert, schließt bei Fokusverlust
-- Linksklick → `CreateDetailView()`, Rechtsklick → Aktionsmenü aus `GetActions()`
-- Erst für Spotify und Kopfhörer umsetzen
-- **Fertig wenn:** Beide Popups öffnen bei jeder Taskbar-Lage richtig (unten/oben, Auto-Hide eingeblendet), schließen beim Wegklicken und klauen Spotify nicht den Fokus.
+### Phase 3b: Click interaction (possible right after phase 1)
+- `PopupWindow`: borderless, acrylic, anchored above the widget, closes on focus loss
+- Left click → `CreateDetailView()`, right click → action menu from `GetActions()`
+- Implement for Spotify and headphones first
+- **Done when:** Both popups open correctly in every taskbar position (bottom/top, auto-hide shown), close when clicking away and don't steal focus from Spotify.
 
-### Phase 3c: Quest 3 + Auto-Wireless-ADB
-- `QuestChargeEstimator` aus Java portieren, dazu Unit-Tests mit echten `dumpsys battery`-Ausgaben (lädt / lädt nicht / über 85 %)
-- `AdbService` mit `DeviceMonitor`. Die Quest wird über `ro.serialno` zusammengeführt (USB + WLAN = ein Gerät).
-- `WirelessAdbAutomator`: USB erkannt → IP → `tcpip 5555` → `connect` → Benachrichtigung „Kabel kann ab“. Abschaltbar.
-- Wiederverbinden mit Backoff, Zustand „Neustart erkannt – einmal USB anstecken“
-- Widget: nur sichtbar, wenn die Quest bekannt ist. Zeigt Akku %, beim Laden ⚡ + Restzeit. Grau, wenn nicht erreichbar.
-- Details und Aktionen wie in Tabelle 1.6
-- **Fertig wenn:** Quest per USB anstecken → nach wenigen Sekunden „Kabel kann ab“. Kabel ziehen → Akku läuft per WLAN weiter. Beim Laden stimmt die Restzeit grob mit der Ausgabe des alten Java-Tools überein.
+### Phase 3c: Quest 3 + auto wireless ADB
+- Port `QuestChargeEstimator` from Java, with unit tests based on real `dumpsys battery` outputs (charging / not charging / above 85 %)
+- `AdbService` with `DeviceMonitor`. The Quest is merged via `ro.serialno` (USB + Wi-Fi = one device).
+- `WirelessAdbAutomator`: USB detected → IP → `tcpip 5555` → `connect` → notification "Cable can be unplugged". Can be turned off.
+- Reconnect with backoff, state "Restart detected – plug in USB once"
+- Widget: only visible when the Quest is known. Shows battery %, and ⚡ + remaining time while charging. Gray when unreachable.
+- Details and actions as in table 1.6
+- **Done when:** Plug in the Quest via USB → "Cable can be unplugged" after a few seconds. Unplug the cable → battery keeps updating via Wi-Fi. While charging, the remaining time roughly matches the output of the old Java tool.
 
-### Phase 4: Taskbar-Fix
-- **4a Diagnose zuerst:** Logger, der bei jedem Vordergrundwechsel den Topmost-Zustand der Taskbar und das oberste Fenster je Monitor protokolliert. Ein paar Tage normal nutzen und den Übeltäter finden.
-- **4b** `RudeWindowFixer` (Shell-Hook + `NonRudeHWND` + Neuberechnung)
-- **4c** `TaskbarTopmostGuard` als Rückfallebene, mit Vollbild-Erkennung und Ausnahmeliste
-- Alles einzeln in den Einstellungen schaltbar
-- **Fertig wenn:** Mit Steam, Brave und Discord im Wechsel kommt die Taskbar beim Ranfahren immer nach vorne. In echten Vollbild-Spielen und Videos bleibt sie unten.
+### Phase 4: Taskbar fix
+- **4a Diagnostics first:** a logger that records the taskbar's topmost state and the top window per monitor on every foreground change. Use it normally for a few days and find the culprit.
+- **4b** `RudeWindowFixer` (shell hook + `NonRudeHWND` + recalculation)
+- **4c** `TaskbarTopmostGuard` as a fallback, with fullscreen detection and exclusion list
+- Everything individually switchable in the settings
+- **Done when:** While switching between Steam, Brave and Discord, the taskbar always comes to the front when revealed. In real fullscreen games and videos it stays behind.
 
-### Phase 5: Feinschliff
-- Einstellungsfenster: Gerät wählen, Widgets ein/aus, Monitor, Breite, Autostart
-- Single-Instance (Mutex), Absturz-Log
-- Release-Build (`dotnet publish -r win-x64`, ggf. NativeAOT)
+### Phase 5: Polish
+- Settings window: choose device, widgets on/off, monitor, width, autostart
+- Single instance (mutex), crash log
+- Release build (`dotnet publish -r win-x64`, possibly NativeAOT)
 
 ---
 
-## 4. Risiken und offene Fragen
+## 4. Risks and open questions
 
-- **Auto-Hide + Deskband:** von der Library nicht dokumentiert. Phase 1 klärt das früh.
-- **Taskbar-Fix:** Ursache ist undokumentiertes Explorer-Verhalten. Windows-Updates können es ändern, deshalb mehrere Stufen und Diagnose-Log.
-- **Wächter-Nebenwirkung:** Ein zu aggressives `HWND_TOPMOST` würde die Taskbar über Vollbild-Spiele legen. Darum Vollbild-Erkennung und Ausnahmeliste.
-- **Akku:** nur Geräte mit HFP-Akkumeldung. Bei der JBL bestätigt.
-- **Spotify-Funktionen jenseits von Play/Pause/Skip:** bräuchten die Web API.
-- **Popups aus einem Kindfenster der Taskbar:** Fokus und Z-Order müssen früh getestet werden (Phase 3b). Rückfall: natives `TrackPopupMenuEx`.
+- **Auto-hide + deskband:** not documented by the library. Phase 1 clarifies this early.
+- **Taskbar fix:** The cause is undocumented Explorer behavior. Windows updates can change it, hence multiple stages and a diagnostic log.
+- **Guard side effect:** An overly aggressive `HWND_TOPMOST` would put the taskbar over fullscreen games. Hence fullscreen detection and an exclusion list.
+- **Battery:** only devices that report their battery via HFP. Confirmed for the JBL.
+- **Spotify features beyond play/pause/skip:** would require the Web API.
+- **Popups from a taskbar child window:** focus and z-order need to be tested early (phase 3b). Fallback: native `TrackPopupMenuEx`.
 - **Wireless ADB:**
-  - Nach einem Neustart der Quest ist es aus, ohne einmal USB geht es dann nicht.
-  - Ein Router-Wechsel ändert die IP. Dagegen hilft eine feste IP im Router.
-  - Offenes `tcpip 5555` heißt: Jeder im WLAN, den die Quest erlaubt, kann sich verbinden. Im Heimnetz okay, in fremden WLANs aus.
-- **ADB-Konflikte:** Andere Tools (Meta Quest Developer Hub, SideQuest, Android Studio) bringen eigene adb-Versionen mit, und verschiedene Server-Versionen werfen sich gegenseitig raus. Darum dieselbe `adb.exe` nutzen oder den Pfad einstellbar machen.
-- **Platz in der Taskbar:** Mit zentrierten Icons und zwei Monitoren ist der freie Platz begrenzt. Breite einstellbar machen, eventuell Spotify und Akku auf verschiedene Monitore legen.
+  - It is off after a restart of the Quest; without plugging in USB once it won't work.
+  - Changing routers changes the IP. A fixed IP in the router helps.
+  - An open `tcpip 5555` means anyone on the Wi-Fi network whom the Quest allows can connect. Fine on a home network, turn it off on foreign networks.
+- **ADB conflicts:** Other tools (Meta Quest Developer Hub, SideQuest, Android Studio) ship their own adb versions, and different server versions kick each other out. Hence use the same `adb.exe` or make the path configurable.
+- **Space in the taskbar:** With centered icons and two monitors, free space is limited. Make the width configurable, possibly put Spotify and battery on different monitors.
 
 ---
 
-## 5. Quellen
+## 5. Sources
 
 - Deskband11Lib: https://db11l.kagamine-rin.com/ · https://github.com/airtaxi/Deskband11Lib
 - GSMTC: https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager · https://devblogs.microsoft.com/oldnewthing/20231108-00/?p=108980
-- Bluetooth-Akku über PnP-Property: https://github.com/nikvoronin/Xm4Battery
-- RFCOMM-Alternative: https://github.com/SpartanX1/bluetooth_classic_battery_windows
+- Bluetooth battery via PnP property: https://github.com/nikvoronin/Xm4Battery
+- RFCOMM alternative: https://github.com/SpartanX1/bluetooth_classic_battery_windows
 - AdvancedSharpAdbClient: https://github.com/SharpAdb/AdvancedSharpAdbClient · https://www.nuget.org/packages/AdvancedSharpAdbClient
-- Meta, ADB mit Quest (tcpip/connect, IP über `ip route`): https://developers.meta.com/horizon/documentation/unreal/ts-adb/ · https://developers.meta.com/vr/documentation/unity/ts-adb/
-- tcpip nach Neustart erneut nötig (Community): https://anagan79.itch.io/quest-games-optimizer/devlog/518111/enable-adb-wireless
-- RudeWindowFixer (Ursache + Fix): https://github.com/dechamps/RudeWindowFixer
-- Microsoft Q&A, Taskbar hinter Fenstern: https://learn.microsoft.com/en-us/answers/questions/3853983/windows-11-taskbar-is-suddenly-behind-all-windows
+- Meta, ADB with Quest (tcpip/connect, IP via `ip route`): https://developers.meta.com/horizon/documentation/unreal/ts-adb/ · https://developers.meta.com/vr/documentation/unity/ts-adb/
+- tcpip needed again after restart (community): https://anagan79.itch.io/quest-games-optimizer/devlog/518111/enable-adb-wireless
+- RudeWindowFixer (cause + fix): https://github.com/dechamps/RudeWindowFixer
+- Microsoft Q&A, taskbar behind windows: https://learn.microsoft.com/en-us/answers/questions/3853983/windows-11-taskbar-is-suddenly-behind-all-windows

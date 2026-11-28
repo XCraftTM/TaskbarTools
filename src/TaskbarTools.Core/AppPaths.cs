@@ -1,11 +1,11 @@
 namespace TaskbarTools.Core;
 
-/// <summary>Zentrale Pfade für Einstellungen und Logs.</summary>
+/// <summary>Central paths for settings and logs.</summary>
 public static class AppPaths
 {
     public const string AppName = "TaskbarTools";
 
-    /// <summary>%AppData%\TaskbarTools (Einstellungen, roamt mit dem Profil).</summary>
+    /// <summary>%AppData%\TaskbarTools (settings, roams with the profile).</summary>
     public static string ConfigDirectory { get; } = Ensure(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppName));
 
     /// <summary>%LocalAppData%\TaskbarTools\logs</summary>

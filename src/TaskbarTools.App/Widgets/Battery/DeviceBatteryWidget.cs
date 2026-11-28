@@ -7,8 +7,8 @@ using TaskbarTools.Core.Settings;
 namespace TaskbarTools.App.Widgets.Battery;
 
 /// <summary>
-/// Akku eines Bluetooth-Geräts (Kopfhörer, Maus, Tastatur, Controller, …). Beliebig oft hinzufügbar.
-/// Ohne festes Gerät ("automatisch") zeigt es den verbundenen Kopfhörer.
+/// Battery of a Bluetooth device (headphones, mouse, keyboard, controller, …). Can be added any number of times.
+/// Without a fixed device ("automatic") it shows the connected headphones.
 /// </summary>
 public sealed class DeviceBatteryWidget : ITaskbarWidget
 {
@@ -26,7 +26,7 @@ public sealed class DeviceBatteryWidget : ITaskbarWidget
 
     public string Id => _instance.Id;
 
-    public string DisplayName => Device?.Name ?? "Geräte-Akku";
+    public string DisplayName => Device?.Name ?? "Device battery";
 
     public double PreferredWidth => 84;
 
@@ -34,15 +34,15 @@ public sealed class DeviceBatteryWidget : ITaskbarWidget
 
     public event EventHandler? VisibilityChanged;
 
-    /// <summary>Wird auf einem Hintergrund-Thread ausgelöst, wenn sich das angezeigte Gerät ändert.</summary>
+    /// <summary>Raised on a background thread when the displayed device changes.</summary>
     public event EventHandler? DeviceChanged;
 
     public BluetoothBatteryMonitor Monitor => _services.Bluetooth;
 
-    /// <summary>Fest eingestellte Adresse oder null (automatisch).</summary>
+    /// <summary>Fixed address, or null (automatic).</summary>
     public string? Address => _instance.Get("device");
 
-    /// <summary>Das angezeigte Gerät (oder null, wenn nicht gefunden).</summary>
+    /// <summary>The displayed device (or null if not found).</summary>
     public BatteryDevice? Device => Address is { } address ? Monitor.Find(address) : Monitor.ResolveAutomatic();
 
     public FrameworkElement CreateCompactView() => new DeviceBatteryCompactView(this);
@@ -53,10 +53,10 @@ public sealed class DeviceBatteryWidget : ITaskbarWidget
     {
         var actions = new List<WidgetAction>
         {
-            WidgetAction.Create("Bluetooth-Einstellungen", "", () => OpenSettings("ms-settings:bluetooth")),
-            new("Jetzt aktualisieren", "", () => Task.Run(Monitor.Refresh)),
+            WidgetAction.Create("Bluetooth settings", "", () => OpenSettings("ms-settings:bluetooth")),
+            new("Refresh now", "", () => Task.Run(Monitor.Refresh)),
             WidgetAction.Separator,
-            WidgetAction.Create("Automatisch (Kopfhörer)", "", () => SelectDevice(null), isChecked: Address is null),
+            WidgetAction.Create("Automatic (headphones)", "", () => SelectDevice(null), isChecked: Address is null),
         };
 
         foreach (var device in Monitor.Devices)
@@ -84,7 +84,7 @@ public sealed class DeviceBatteryWidget : ITaskbarWidget
         }
         catch (Exception ex)
         {
-            Log.Warn($"Einstellungen konnten nicht geöffnet werden: {uri}", ex);
+            Log.Warn($"Could not open settings: {uri}", ex);
         }
     }
 

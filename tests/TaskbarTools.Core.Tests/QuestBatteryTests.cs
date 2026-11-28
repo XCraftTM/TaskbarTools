@@ -4,7 +4,7 @@ namespace TaskbarTools.Core.Tests;
 
 public class QuestBatteryTests
 {
-    /// <summary>Echte Ausgabe einer Quest 3 am Netzteil (27.11.2026).</summary>
+    /// <summary>Real output from a Quest 3 on a wall charger (2026-11-27).</summary>
     private const string ChargingSample = """
         Current Battery Service state:
           AC powered: true
@@ -51,7 +51,7 @@ public class QuestBatteryTests
         Assert.Equal(3_061_639, reading.ChargeCounterMicroAmpHours);
         Assert.Equal(2_000_000, reading.MaxChargingCurrentMicroAmps);
         Assert.Equal(9_000_000, reading.MaxChargingVoltageMicroVolts);
-        Assert.Equal(4289, reading.BatteryVoltageMilliVolts); // nicht "Max charging voltage"
+        Assert.Equal(4289, reading.BatteryVoltageMilliVolts); // not "Max charging voltage"
         Assert.Equal(27.0, reading.TemperatureCelsius);
         Assert.Equal("AC", reading.PowerSource);
     }
@@ -64,21 +64,21 @@ public class QuestBatteryTests
     {
         var estimate = new QuestChargeEstimator().Update(BatteryReading.Parse(ChargingSample)!, T0);
 
-        // I_akku = 9 V × 2 A × 0,91 ÷ 4,289 V ≈ 3,819 A
+        // I_batt = 9 V × 2 A × 0.91 ÷ 4.289 V ≈ 3.819 A
         Assert.False(estimate.IsRateMeasured);
         Assert.Equal(3_819_072, estimate.ChargeRateMicroAmps!.Value, tolerance: 5);
         Assert.Equal(18.0, estimate.InputWatts!.Value, tolerance: 0.01);
         Assert.Equal(4638.8, estimate.FullCapacityMilliAmpHours!.Value, tolerance: 0.5);
 
-        // bis 85 %: (0,85 × 4638,8 − 3061,6) mAh ÷ 3819 mA = 0,2308 h
-        // CV-Teil:  0,15 × 4638,8 mAh ÷ 1909,5 mA      = 0,3644 h  → zusammen ≈ 35,7 min
+        // up to 85 %: (0.85 × 4638.8 − 3061.6) mAh ÷ 3819 mA = 0.2308 h
+        // CV part:    0.15 × 4638.8 mAh ÷ 1909.5 mA        = 0.3644 h  → total ≈ 35.7 min
         Assert.Equal(35.7, estimate.TimeToFull!.Value.TotalMinutes, tolerance: 0.2);
     }
 
     [Fact]
     public void ShortPollIntervals_StillProduceMeasurement()
     {
-        // Das Java-Tool hat den Vergleichswert alle 10 s ersetzt und so nie gemessen.
+        // The Java tool replaced the reference value every 10 s and therefore never measured.
         var estimator = new QuestChargeEstimator();
         var baseReading = BatteryReading.Parse(ChargingSample)!;
         ChargeEstimate estimate = null!;
@@ -89,7 +89,7 @@ public class QuestBatteryTests
             estimate = estimator.Update(reading, T0.AddSeconds(second));
         }
 
-        // 60 000 µAh in 60 s = 3 600 000 µA
+        // 60,000 µAh in 60 s = 3,600,000 µA
         Assert.True(estimate.IsRateMeasured);
         Assert.Equal(3_600_000, estimate.ChargeRateMicroAmps!.Value, tolerance: 1);
     }
@@ -102,10 +102,10 @@ public class QuestBatteryTests
         var counter = reading.ChargeCounterMicroAmpHours;
 
         estimator.Update(reading, T0);
-        estimator.Update(reading with { ChargeCounterMicroAmpHours = counter + 60_000 }, T0.AddSeconds(60));   // 3,6 A
-        var estimate = estimator.Update(reading with { ChargeCounterMicroAmpHours = counter + 90_000 }, T0.AddSeconds(120)); // 1,8 A
+        estimator.Update(reading with { ChargeCounterMicroAmpHours = counter + 60_000 }, T0.AddSeconds(60));   // 3.6 A
+        var estimate = estimator.Update(reading with { ChargeCounterMicroAmpHours = counter + 90_000 }, T0.AddSeconds(120)); // 1.8 A
 
-        // 0,65 × 3,6 A + 0,35 × 1,8 A = 2,97 A
+        // 0.65 × 3.6 A + 0.35 × 1.8 A = 2.97 A
         Assert.Equal(2_970_000, estimate.ChargeRateMicroAmps!.Value, tolerance: 1);
     }
 
@@ -134,7 +134,7 @@ public class QuestBatteryTests
         Assert.Null(estimate.InputWatts);
         Assert.Equal(54, estimate.Level);
 
-        // Nach erneutem Anstecken wird wieder neu geschätzt statt alte Messung weiterzuverwenden.
+        // After plugging in again, it estimates afresh instead of reusing the old measurement.
         var again = estimator.Update(charging, T0.AddSeconds(80));
         Assert.False(again.IsRateMeasured);
     }

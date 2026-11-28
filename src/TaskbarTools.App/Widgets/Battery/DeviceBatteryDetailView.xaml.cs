@@ -5,7 +5,7 @@ using Windows.UI;
 
 namespace TaskbarTools.App.Widgets.Battery;
 
-/// <summary>Linksklick-Popup für ein Bluetooth-Gerät: Name, Art, Status, Akku groß.</summary>
+/// <summary>Left-click popup for a Bluetooth device: name, kind, status, large battery display.</summary>
 public sealed partial class DeviceBatteryDetailView : UserControl
 {
     private static readonly Color Gray = Color.FromArgb(255, 0x80, 0x80, 0x80);
@@ -44,8 +44,8 @@ public sealed partial class DeviceBatteryDetailView : UserControl
 
         if (device is null)
         {
-            NameText.Text = "Kein Gerät gefunden";
-            StatusText.Text = _widget.Address is null ? "Keine gekoppelten Geräte mit Akkuanzeige" : "Das gewählte Gerät ist nicht mehr gekoppelt";
+            NameText.Text = "No device found";
+            StatusText.Text = _widget.Address is null ? "No paired devices with battery reporting" : "The selected device is no longer paired";
             StatusDot.Fill = new SolidColorBrush(Gray);
             PercentText.Text = "–";
             HintText.Text = string.Empty;
@@ -56,12 +56,12 @@ public sealed partial class DeviceBatteryDetailView : UserControl
 
         DeviceIcon.Glyph = DeviceGlyphs.For(device.Kind);
         NameText.Text = device.Name;
-        StatusText.Text = device.IsConnected ? "Verbunden" : "Getrennt";
+        StatusText.Text = device.IsConnected ? "Connected" : "Disconnected";
         StatusDot.Fill = new SolidColorBrush(device.IsConnected ? (isDark ? GreenDark : GreenLight) : Gray);
 
         var percent = device.BatteryPercent;
         PercentText.Text = percent is { } p ? $"{p} %" : "–";
-        HintText.Text = !device.IsConnected && percent is not null ? "zuletzt bekannt" : string.Empty;
+        HintText.Text = !device.IsConnected && percent is not null ? "last known" : string.Empty;
         BatteryBar.Value = percent ?? 0;
 
         if (BatteryColors.For(percent, device.IsConnected, isDark) is { } c)
@@ -76,8 +76,8 @@ public sealed partial class DeviceBatteryDetailView : UserControl
         }
 
         var address = string.Join(':', Enumerable.Range(0, device.Address.Length / 2).Select(i => device.Address.Substring(i * 2, 2)));
-        DetailsText.Text = $"{DeviceGlyphs.Label(device.Kind)} · {address} · {(device.IsLowEnergy ? "Bluetooth LE" : "Bluetooth (Freisprechprofil)")}"
-                           + (_widget.Address is null ? " · automatisch gewählt" : string.Empty);
+        DetailsText.Text = $"{DeviceGlyphs.Label(device.Kind)} · {address} · {(device.IsLowEnergy ? "Bluetooth LE" : "Bluetooth (hands-free profile)")}"
+                           + (_widget.Address is null ? " · selected automatically" : string.Empty);
     }
 
     private void OnBluetoothSettingsClick(object sender, RoutedEventArgs e) => DeviceBatteryWidget.OpenSettings("ms-settings:bluetooth");

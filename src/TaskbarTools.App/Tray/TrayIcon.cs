@@ -4,25 +4,28 @@ using static TaskbarTools.App.Native.NativeMethods;
 
 namespace TaskbarTools.App.Tray;
 
-/// <summary>Ein Eintrag im Tray-Kontextmenü.</summary>
+/// <summary>An entry in the tray context menu.</summary>
 public sealed record TrayMenuItem(string Text, Action? OnClick, bool IsSeparator = false, bool IsEnabled = true, bool IsChecked = false)
 {
     public static TrayMenuItem Separator { get; } = new(string.Empty, null, IsSeparator: true);
 }
 
 /// <summary>
-/// Schlankes Tray-Icon über Shell_NotifyIcon, ohne Zusatzpaket.
-/// Nutzt ein verstecktes Top-Level-Fenster (kein HWND_MESSAGE), weil nur Top-Level-Fenster die
-/// Broadcast-Nachricht "TaskbarCreated" bekommen. Damit taucht das Icon nach einem Explorer-Neustart wieder auf.
-/// Muss auf dem UI-Thread erstellt werden (dessen Nachrichtenschleife bedient das Fenster).
+/// Lightweight tray icon via Shell_NotifyIcon, without an extra package.
+/// Uses a hidden top-level window (not HWND_MESSAGE), because only top-level windows receive the
+/// "TaskbarCreated" broadcast message. This makes the icon reappear after an Explorer restart.
+/// Must be created on the UI thread (whose message loop services the window).
 /// </summary>
 public sealed class TrayIcon : IDisposable
 {
     private const string WindowClassName = "TaskbarTools.TrayWindow";
     private const uint CallbackMessage = WM_APP + 1;
     private const int SM_CXSMICON = 49;
+    private const uint WM_CLOSE = 0x0010;
+    private const uint WM_QUERYENDSESSION = 0x0011;
+    private const uint WM_ENDSESSION = 0x0016;
 
-    private readonly WndProc _wndProc; // Referenz halten, sonst sammelt der GC den Delegate ein.
+    private readonly WndProc _wndProc; // Keep a reference, otherwise the GC collects the delegate.
     private readonly uint _taskbarCreatedMessage;
     private readonly nint _hInstance;
     private readonly nint _hwnd;
@@ -30,6 +33,9 @@ public sealed class TrayIcon : IDisposable
     private readonly Func<IReadOnlyList<TrayMenuItem>> _menuFactory;
     private string _tooltip;
     private bool _disposed;
+
+    /// <summary>Windows asks the app to close (sign-out, shutdown, installer via Restart Manager).</summary>
+    public event Action? ExitRequested;
 
     public TrayIcon(string iconPath, string tooltip, Func<IReadOnlyList<TrayMenuItem>> menuFactory)
     {
@@ -48,18 +54,18 @@ public sealed class TrayIcon : IDisposable
         };
         RegisterClassEx(ref wc);
 
-        // Unsichtbares Top-Level-Fenster (ohne WS_VISIBLE).
+        // Invisible top-level window (without WS_VISIBLE).
         _hwnd = CreateWindowEx(0, WindowClassName, "TaskbarTools Tray", 0, 0, 0, 0, 0, 0, 0, _hInstance, 0);
-        if (_hwnd == 0) throw new InvalidOperationException($"Tray-Fenster konnte nicht erstellt werden (Fehler {Marshal.GetLastWin32Error()}).");
+        if (_hwnd == 0) throw new InvalidOperationException($"Could not create the tray window (error {Marshal.GetLastWin32Error()}).");
 
         var size = GetSystemMetrics(SM_CXSMICON);
         _hIcon = LoadImage(0, iconPath, IMAGE_ICON, size, size, LR_LOADFROMFILE);
-        if (_hIcon == 0) Log.Warn($"Tray-Icon konnte nicht geladen werden: {iconPath}");
+        if (_hIcon == 0) Log.Warn($"Could not load the tray icon: {iconPath}");
 
         AddIcon();
     }
 
-    /// <summary>Tooltip beim Überfahren des Icons (max. 127 Zeichen).</summary>
+    /// <summary>Tooltip shown when hovering the icon (max. 127 characters).</summary>
     public string Tooltip
     {
         get => _tooltip;
@@ -71,7 +77,7 @@ public sealed class TrayIcon : IDisposable
         }
     }
 
-    /// <summary>Zeigt eine Windows-Benachrichtigung (Sprechblase/Toast) am Tray-Icon.</summary>
+    /// <summary>Shows a Windows notification (balloon/toast) at the tray icon.</summary>
     public void ShowNotification(string title, string text)
     {
         const int NIF_INFO = 0x10;
@@ -80,13 +86,13 @@ public sealed class TrayIcon : IDisposable
         data.szInfoTitle = title.Length > 63 ? title[..63] : title;
         data.szInfo = text.Length > 255 ? text[..255] : text;
         data.dwInfoFlags = NIIF_INFO;
-        if (!Shell_NotifyIcon(NIM_MODIFY, ref data)) Log.Warn("Benachrichtigung konnte nicht angezeigt werden.");
+        if (!Shell_NotifyIcon(NIM_MODIFY, ref data)) Log.Warn("Could not show notification.");
     }
 
     private void AddIcon()
     {
         var data = CreateData(NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP);
-        if (!Shell_NotifyIcon(NIM_ADD, ref data)) Log.Warn("Shell_NotifyIcon(NIM_ADD) fehlgeschlagen.");
+        if (!Shell_NotifyIcon(NIM_ADD, ref data)) Log.Warn("Shell_NotifyIcon(NIM_ADD) failed.");
     }
 
     private NOTIFYICONDATA CreateData(int flags) => new()
@@ -115,14 +121,26 @@ public sealed class TrayIcon : IDisposable
 
             if (msg == _taskbarCreatedMessage)
             {
-                Log.Info("Explorer neu gestartet – Tray-Icon wird neu hinzugefügt.");
+                Log.Info("Explorer restarted – re-adding the tray icon.");
                 AddIcon();
                 return 0;
+            }
+
+            // Sign-out, shutdown or Restart Manager (installers) asks the app to close.
+            switch (msg)
+            {
+                case WM_QUERYENDSESSION:
+                    return 1;
+                case WM_ENDSESSION when wParam != 0:
+                case WM_CLOSE:
+                    Log.Info(msg == WM_CLOSE ? "Close requested (WM_CLOSE)." : "Session ending (WM_ENDSESSION).");
+                    ExitRequested?.Invoke();
+                    return 0;
             }
         }
         catch (Exception ex)
         {
-            Log.Error("Fehler im Tray-Fenster", ex);
+            Log.Error("Error in the tray window", ex);
         }
 
         return DefWindowProc(hWnd, msg, wParam, lParam);
@@ -150,7 +168,7 @@ public sealed class TrayIcon : IDisposable
             }
 
             GetCursorPos(out var pt);
-            // Ohne SetForegroundWindow schließt sich das Menü nicht beim Wegklicken (bekanntes Win32-Verhalten).
+            // Without SetForegroundWindow the menu doesn't close when clicking elsewhere (known Win32 behavior).
             SetForegroundWindow(_hwnd);
             var command = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, pt.X, pt.Y, _hwnd, 0);
             PostMessage(_hwnd, WM_NULL, 0, 0);

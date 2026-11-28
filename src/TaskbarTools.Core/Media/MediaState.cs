@@ -1,6 +1,6 @@
 namespace TaskbarTools.Core.Media;
 
-/// <summary>Wiederholungsmodus (gleiche Werte wie Windows.Media.MediaPlaybackAutoRepeatMode).</summary>
+/// <summary>Repeat mode (same values as Windows.Media.MediaPlaybackAutoRepeatMode).</summary>
 public enum MediaRepeatMode
 {
     None = 0,
@@ -8,12 +8,12 @@ public enum MediaRepeatMode
     List = 2,
 }
 
-/// <summary>Momentaufnahme einer Mediensitzung (z. B. Spotify).</summary>
+/// <summary>Snapshot of a media session (e.g. Spotify).</summary>
 public sealed record MediaState
 {
     public static MediaState Unavailable { get; } = new();
 
-    /// <summary>Ob überhaupt eine passende Sitzung existiert (App läuft und hat sich bei Windows angemeldet).</summary>
+    /// <summary>Whether a matching session exists at all (the app is running and has registered with Windows).</summary>
     public bool IsAvailable { get; init; }
 
     public string Title { get; init; } = string.Empty;
@@ -32,27 +32,27 @@ public sealed record MediaState
 
     public bool CanShuffle { get; init; }
 
-    /// <summary>null, wenn die App den Zufallsmodus nicht meldet.</summary>
+    /// <summary>null if the app doesn't report the shuffle state.</summary>
     public bool? IsShuffleActive { get; init; }
 
     public bool CanRepeat { get; init; }
 
     public MediaRepeatMode RepeatMode { get; init; }
 
-    /// <summary>Cover als Bilddaten (PNG/JPEG), null wenn keins vorhanden.</summary>
+    /// <summary>Cover art as image data (PNG/JPEG), null if there is none.</summary>
     public byte[]? Thumbnail { get; init; }
 
-    /// <summary>Schlüssel, der sich nur bei einem neuen Cover ändert (spart unnötiges Neuladen in der UI).</summary>
+    /// <summary>Key that only changes with new cover art (avoids needless reloading in the UI).</summary>
     public string ThumbnailKey { get; init; } = string.Empty;
 
     public TimeSpan Position { get; init; }
 
     public TimeSpan Duration { get; init; }
 
-    /// <summary>Zeitpunkt, zu dem <see cref="Position"/> galt. Zum Hochrechnen der Position beim Abspielen.</summary>
+    /// <summary>Time at which <see cref="Position"/> was valid. Used to extrapolate the position during playback.</summary>
     public DateTimeOffset PositionUpdatedAt { get; init; }
 
-    /// <summary>Hochgerechnete aktuelle Position.</summary>
+    /// <summary>Extrapolated current position.</summary>
     public TimeSpan EstimatePosition(DateTimeOffset now)
     {
         if (!IsPlaying || PositionUpdatedAt == default) return Position;

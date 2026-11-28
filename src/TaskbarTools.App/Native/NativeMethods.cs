@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace TaskbarTools.App.Native;
 
-/// <summary>Win32-Aufrufe für Tray-Icon und verstecktes Nachrichtenfenster.</summary>
+/// <summary>Win32 calls for the tray icon and the hidden message window.</summary>
 internal static class NativeMethods
 {
     public const int WM_NULL = 0x0000;
@@ -132,7 +132,7 @@ internal static class NativeMethods
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     public static extern nint GetModuleHandle(string? lpModuleName);
 
-    // ── Fenster- und Monitorgeometrie (für Popups) ───────────────────────────
+    // ── Window and monitor geometry (for popups) ─────────────────────────────
 
     public const uint MONITOR_DEFAULTTONEAREST = 2;
 
