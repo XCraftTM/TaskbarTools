@@ -16,6 +16,9 @@ internal sealed class RadioToggle(QuickToggleKind kind) : QuickToggle, IDisposab
 
     public override string Glyph => kind == QuickToggleKind.Bluetooth ? "" : "";
 
+    // Once the radio is resolved, Radio.StateChanged pushes updates directly.
+    public override bool NeedsPolling => _radio is null;
+
     protected override async Task<bool?> ReadAsync()
     {
         var radio = await GetRadioAsync();

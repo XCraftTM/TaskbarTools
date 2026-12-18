@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Media;
 using TaskbarTools.App.Hosting;
 using TaskbarTools.App.Widgets;
 using TaskbarTools.App.Widgets.Battery;
+using TaskbarTools.Core.Diagnostics;
 using TaskbarTools.Core.Settings;
 using TaskbarTools.Core.Toggles;
 using Windows.ApplicationModel.DataTransfer;
@@ -233,7 +234,17 @@ public sealed partial class WidgetEditorWindow : Window
 
         // Show
         var enabled = new ToggleSwitch { Header = "Show", IsOn = instance.Enabled };
-        enabled.Toggled += async (_, _) => await _manager.SetEnabledAsync(id, enabled.IsOn);
+        enabled.Toggled += async (_, _) =>
+        {
+            try
+            {
+                await _manager.SetEnabledAsync(id, enabled.IsOn);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Could not toggle widget '{id}'", ex);
+            }
+        };
         PropertiesPanel.Children.Add(enabled);
 
         // Type-specific

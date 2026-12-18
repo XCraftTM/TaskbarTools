@@ -15,6 +15,7 @@ public sealed partial class SpotifyCompactView : UserControl, IOrientationAware
     private DispatcherQueueTimer? _progressTimer;
     private string _shownThumbnailKey = string.Empty;
     private MediaState _state = MediaState.Unavailable;
+    private bool _isLoaded;
 
     public SpotifyCompactView(SpotifyMediaService service)
     {
@@ -30,18 +31,19 @@ public sealed partial class SpotifyCompactView : UserControl, IOrientationAware
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _isLoaded = true;
         _service.StateChanged += OnServiceStateChanged;
 
         _progressTimer = DispatcherQueue.CreateTimer();
         _progressTimer.Interval = TimeSpan.FromSeconds(1);
         _progressTimer.Tick += (_, _) => UpdateProgress();
-        _progressTimer.Start();
 
-        _ = ApplyStateAsync(_service.State);
+        _ = ApplyStateSafeAsync(_service.State);
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _isLoaded = false;
         _service.StateChanged -= OnServiceStateChanged;
         _progressTimer?.Stop();
         _progressTimer = null;
@@ -50,25 +52,38 @@ public sealed partial class SpotifyCompactView : UserControl, IOrientationAware
     private void OnServiceStateChanged(object? sender, EventArgs e)
     {
         var state = _service.State;
-        DispatcherQueue.TryEnqueue(() => _ = ApplyStateAsync(state));
+        DispatcherQueue.TryEnqueue(() => _ = ApplyStateSafeAsync(state));
+    }
+
+    private async Task ApplyStateSafeAsync(MediaState state)
+    {
+        try
+        {
+            await ApplyStateAsync(state);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Could not update Spotify view", ex);
+        }
     }
 
     private async Task ApplyStateAsync(MediaState state)
     {
+        if (!_isLoaded) return;
         _state = state;
 
         if (!state.IsAvailable)
         {
             TitleText.Text = "Spotify";
             ArtistText.Text = "Not active";
-            ToolTipService.SetToolTip(TitleText.Parent as FrameworkElement, null);
+            ToolTipService.SetToolTip(TrackInfoGrid, null);
         }
         else
         {
             TitleText.Text = string.IsNullOrWhiteSpace(state.Title) ? "Spotify" : state.Title;
             ArtistText.Text = string.IsNullOrWhiteSpace(state.Artist) ? (state.IsPlaying ? "Playing" : "Paused") : state.Artist;
             var tooltip = string.Join(Environment.NewLine, new[] { state.Title, state.Artist, state.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            ToolTipService.SetToolTip(TitleText.Parent as FrameworkElement, string.IsNullOrEmpty(tooltip) ? null : tooltip);
+            ToolTipService.SetToolTip(TrackInfoGrid, string.IsNullOrEmpty(tooltip) ? null : tooltip);
         }
 
         var glyph = state.IsPlaying ? PauseGlyph : PlayGlyph;
@@ -80,12 +95,22 @@ public sealed partial class SpotifyCompactView : UserControl, IOrientationAware
         PreviousButton.IsEnabled = state.IsAvailable && state.CanGoPrevious;
         NextButton.IsEnabled = state.IsAvailable && state.CanGoNext;
 
+        SyncProgressTimer(state);
         UpdateProgress();
         await UpdateCoverAsync(state);
     }
 
+    private void SyncProgressTimer(MediaState state)
+    {
+        if (_progressTimer is null) return;
+        var shouldRun = state.IsAvailable && state.IsPlaying && state.Duration > TimeSpan.Zero;
+        if (shouldRun && !_progressTimer.IsRunning) _progressTimer.Start();
+        else if (!shouldRun && _progressTimer.IsRunning) _progressTimer.Stop();
+    }
+
     private void UpdateProgress()
     {
+        if (!_isLoaded) return;
         var state = _state;
         if (!state.IsAvailable || state.Duration <= TimeSpan.Zero)
         {
@@ -114,14 +139,15 @@ public sealed partial class SpotifyCompactView : UserControl, IOrientationAware
         {
             var bitmap = await CoverLoader.LoadAsync(bytes, decodeWidth: 64);
 
-            // A different track may have started in the meantime.
-            if (_shownThumbnailKey != state.ThumbnailKey) return;
+            // A different track may have started or the view may have been unloaded in the meantime.
+            if (!_isLoaded || _shownThumbnailKey != state.ThumbnailKey) return;
             CoverImage.Source = bitmap;
             CoverFallbackIcon.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex)
         {
             Log.Warn("Could not display cover", ex);
+            if (!_isLoaded) return;
             CoverImage.Source = null;
             CoverFallbackIcon.Visibility = Visibility.Visible;
         }

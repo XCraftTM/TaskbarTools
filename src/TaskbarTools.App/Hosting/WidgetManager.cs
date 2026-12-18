@@ -8,6 +8,7 @@ using TaskbarTools.Core.Diagnostics;
 using TaskbarTools.Core.Settings;
 using TaskbarTools.Core.Taskbar;
 using Windows.UI.ViewManagement;
+using WinUIEx;
 
 namespace TaskbarTools.App.Hosting;
 
@@ -17,7 +18,8 @@ namespace TaskbarTools.App.Hosting;
 /// <item>creates widgets from the instances in the settings (a type can appear more than once),</item>
 /// <item>shows/hides them based on <see cref="ITaskbarWidget.IsVisible"/> and "Enabled",</item>
 /// <item>applies order, placement and monitors,</item>
-/// <item>rebuilds everything on Explorer restart, DPI/monitor changes or changes in the editor,</item>
+/// <item>updates added/removed monitors without tearing down unaffected taskbars,</item>
+/// <item>rebuilds everything on Explorer restart, DPI/orientation changes or changes in the editor,</item>
 /// <item>passes on the taskbar's light/dark mode.</item>
 /// </list>
 /// </summary>
@@ -60,11 +62,12 @@ public sealed class WidgetManager : IDisposable
         _monitorTimer.Interval = MonitorCheckInterval;
         _monitorTimer.Tick += OnMonitorTimerTick;
 
-        // Several changes in quick succession (e.g. dragging in the editor) → one rebuild.
+        // Several changes in quick succession (e.g. dragging in the editor or multiple windows
+        // reporting TaskbarWindowRecreationRequired at once) → one rebuild.
         _rebuildTimer = _dispatcher.CreateTimer();
         _rebuildTimer.Interval = RebuildDebounce;
         _rebuildTimer.IsRepeating = false;
-        _rebuildTimer.Tick += (_, _) => _ = RebuildAsync(_pendingReason);
+        _rebuildTimer.Tick += (_, _) => _ = RunSafelyAsync(() => RebuildAsync(_pendingReason), "scheduled rebuild");
     }
 
     /// <summary>Raised after every change to widgets/arrangement (UI thread). Used by the editor.</summary>
@@ -235,7 +238,7 @@ public sealed class WidgetManager : IDisposable
 
     private IEnumerable<int> MonitorsFor(WidgetInstanceSettings instance) => instance.Monitors switch
     {
-        WidgetMonitors.PrimaryOnly => [0],
+        WidgetMonitors.PrimaryOnly => (int[])[0],
         WidgetMonitors.SecondaryOnly => Enumerable.Range(1, Math.Max(0, _monitorCount - 1)),
         _ => Enumerable.Range(0, _monitorCount),
     };
@@ -250,6 +253,7 @@ public sealed class WidgetManager : IDisposable
 
     private void ScheduleRebuild(string reason)
     {
+        if (_disposed) return;
         _pendingReason = reason;
         _rebuildTimer.Stop();
         _rebuildTimer.Start();
@@ -274,16 +278,19 @@ public sealed class WidgetManager : IDisposable
             _popups.CloseCurrent();
             var oldWindows = _windows.Values.ToList();
             _windows.Clear();
-            foreach (var window in oldWindows) window.Host.Dispose();
+            foreach (var window in oldWindows) CloseWindow(window);
 
             // Give the taskbar time to become ready again after an Explorer restart.
             await Task.Delay(RecreateDelay);
             if (_disposed) return;
 
-            _monitorCount = TaskbarLocator.CountTaskbars();
+            var newCount = TaskbarLocator.CountTaskbars();
+            var countChanged = newCount != _monitorCount;
+            _monitorCount = newCount;
+            if (countChanged) LayoutChanged?.Invoke(this, EventArgs.Empty);
+
             SyncWidgets();
             await ShowAllVisibleAsync();
-            foreach (var window in oldWindows) CloseWindow(window);
         }
         catch (Exception ex)
         {
@@ -309,7 +316,9 @@ public sealed class WidgetManager : IDisposable
     private async Task ShowOnMonitorAsync(ITaskbarWidget widget, WidgetInstanceSettings instance, int monitor)
     {
         var key = WindowKey(widget.Id, monitor);
-        if (_windows.ContainsKey(key)) return;
+        if (_disposed || _windows.ContainsKey(key)) return;
+
+        WidgetWindow? window = null;
         try
         {
             // PreferredWidth is the length along the taskbar. The library reads it only when attaching,
@@ -323,24 +332,36 @@ public sealed class WidgetManager : IDisposable
                 PreferredMonitorIdentity = monitor,
                 ManualSlotPriority = SlotPriority(instance),
             };
-            var window = new WidgetWindow(widget, widget.CreateCompactView(), _theme, options, monitor);
+            window = new WidgetWindow(widget, widget.CreateCompactView(), _theme, options, monitor);
             window.Host.TaskbarWindowRecreationRequired += OnRecreationRequired;
             window.Host.TaskbarEdgeChanged += (_, _) =>
             {
                 if (window.Host.IsTaskbarVertical != vertical) ScheduleRebuild("taskbar orientation changed");
             };
             window.DetailsRequested += (_, _) => _popups.ToggleDetails(widget, window.Hwnd, window.Host.TaskbarEdge, _theme);
-            window.MenuRequested += (_, anchor) => _popups.ToggleMenu(widget, [.. widget.GetActions(), .. LayoutActions(widget)], window.Hwnd, window.Host.TaskbarEdge, _theme, anchor);
+            window.MenuRequested += (_, anchor) => _popups.ToggleMenu(widget, (WidgetAction[])[.. widget.GetActions(), .. LayoutActions(widget)], window.Hwnd, window.Host.TaskbarEdge, _theme, anchor);
             _windows[key] = window;
 
             await window.Host.AttachWhenLayoutReadyAsync();
+
+            // The widget may have been hidden, rebuilt, or the monitor removed while waiting for layout.
+            if (_disposed || !_windows.TryGetValue(key, out var current) || !ReferenceEquals(current, window) || !window.IsWindowAlive())
+            {
+                CloseWindow(window);
+                return;
+            }
+
             window.Activate();
             Log.Info($"Widget '{widget.DisplayName}' ({widget.Id}) attached on monitor {monitor}.");
         }
         catch (Exception ex)
         {
-            _windows.Remove(key);
-            Log.Error($"Could not attach widget '{widget.Id}' on monitor {monitor}", ex);
+            // If Hide() or RebuildAsync() already removed and closed this window while AttachWhenLayoutReadyAsync()
+            // was awaiting, the resulting COMException ("Window object has already been closed") is expected.
+            var stillActive = window is not null && _windows.TryGetValue(key, out var current) && ReferenceEquals(current, window);
+            if (stillActive) _windows.Remove(key);
+            if (window is not null) CloseWindow(window);
+            if (stillActive && !_disposed) Log.Error($"Could not attach widget '{widget.Id}' on monitor {monitor}", ex);
         }
     }
 
@@ -350,7 +371,19 @@ public sealed class WidgetManager : IDisposable
         foreach (var key in keys)
         {
             if (!_windows.Remove(key, out var window)) continue;
-            window.Host.Dispose();
+            CloseWindow(window);
+        }
+    }
+
+    private void RemoveWindowsFromMonitor(int minMonitorInclusive)
+    {
+        var keys = _windows
+            .Where(kv => kv.Value.Monitor >= minMonitorInclusive)
+            .Select(kv => kv.Key)
+            .ToList();
+        foreach (var key in keys)
+        {
+            if (!_windows.Remove(key, out var window)) continue;
             CloseWindow(window);
         }
     }
@@ -363,7 +396,7 @@ public sealed class WidgetManager : IDisposable
         var instance = Instance(widget.Id);
         if (instance is null) return [];
         var id = widget.Id;
-        return
+        return (WidgetAction[])
         [
             WidgetAction.Separator,
             WidgetAction.Create("Move left", "", () => Move(id, -1), CanMove(id, -1)),
@@ -378,16 +411,10 @@ public sealed class WidgetManager : IDisposable
         ];
     }
 
-    private static void CloseWindow(WidgetWindow window)
+    private void CloseWindow(WidgetWindow window)
     {
-        try
-        {
-            if (window.IsWindowAlive()) window.Close();
-        }
-        catch (Exception ex)
-        {
-            Log.Warn("Could not close window", ex);
-        }
+        window.Host.TaskbarWindowRecreationRequired -= OnRecreationRequired;
+        window.CloseAndDisposeHost();
     }
 
     private void OnMonitorTimerTick(DispatcherQueueTimer sender, object args)
@@ -395,32 +422,61 @@ public sealed class WidgetManager : IDisposable
         if (_isRebuilding || _disposed) return;
         var count = TaskbarLocator.CountTaskbars();
         if (count == _monitorCount) return;
-        Log.Info($"Taskbar count changed: {_monitorCount} → {count}");
-        _ = RebuildAsync("monitors changed");
+
+        var previous = _monitorCount;
+        _monitorCount = count;
+        Log.Info($"Taskbar count changed: {previous} → {count}");
+        LayoutChanged?.Invoke(this, EventArgs.Empty);
+
+        if (count < previous)
+        {
+            // Secondary monitor(s) disappeared: only clean up their windows and leave the remaining taskbar(s) untouched.
+            _popups.CloseCurrent();
+            RemoveWindowsFromMonitor(count);
+        }
+        else
+        {
+            // New monitor(s) appeared: attach visible widgets to the new taskbar(s) without disturbing existing ones.
+            _ = RunSafelyAsync(ShowAllVisibleAsync, "attach widgets to new monitors");
+        }
     }
 
-    private void OnRecreationRequired(object? sender, EventArgs e) => _dispatcher.TryEnqueue(async () => await RebuildAsync("taskbar recreated / DPI / monitor"));
+    private void OnRecreationRequired(object? sender, EventArgs e) =>
+        _dispatcher.TryEnqueue(() => ScheduleRebuild("taskbar recreated / DPI / monitor"));
 
     private void OnWidgetVisibilityChanged(object? sender, EventArgs e)
     {
         if (sender is not ITaskbarWidget widget) return;
-        _dispatcher.TryEnqueue(async () =>
+        _dispatcher.TryEnqueue(() => _ = RunSafelyAsync(async () =>
         {
             if (_disposed || _isRebuilding || !_widgets.ContainsValue(widget)) return;
             if (ShouldShow(widget)) await ShowAsync(widget);
             else Hide(widget);
-        });
+        }, $"visibility change for '{widget.Id}'"));
     }
 
     // Raised on a background thread, e.g. when switching between light and dark.
     private void OnColorValuesChanged(UISettings sender, object args) => _dispatcher.TryEnqueue(() =>
     {
+        if (_disposed) return;
         var theme = CurrentTheme();
         if (theme == _theme) return;
         _theme = theme;
         foreach (var window in _windows.Values) window.ApplyTheme(theme);
         Log.Info($"Taskbar color mode: {theme}");
     });
+
+    private static async Task RunSafelyAsync(Func<Task> action, string context)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"WidgetManager error ({context})", ex);
+        }
+    }
 
     private static ElementTheme CurrentTheme() => TaskbarTheme.IsLight() ? ElementTheme.Light : ElementTheme.Dark;
 
@@ -432,12 +488,9 @@ public sealed class WidgetManager : IDisposable
         _rebuildTimer.Stop();
         _popups.CloseCurrent();
         _uiSettings.ColorValuesChanged -= OnColorValuesChanged;
-        foreach (var window in _windows.Values)
-        {
-            window.Host.Dispose();
-            CloseWindow(window);
-        }
+        var openWindows = _windows.Values.ToList();
         _windows.Clear();
+        foreach (var window in openWindows) CloseWindow(window);
         foreach (var widget in _widgets.Values)
         {
             widget.VisibilityChanged -= OnWidgetVisibilityChanged;

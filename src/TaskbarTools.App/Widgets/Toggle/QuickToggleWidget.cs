@@ -25,7 +25,7 @@ public sealed class QuickToggleWidget(string id, QuickToggle toggle) : ITaskbarW
 
     public FrameworkElement? CreateDetailView() => null;
 
-    public IReadOnlyList<WidgetAction> GetActions() =>
+    public IReadOnlyList<WidgetAction> GetActions() => (WidgetAction[])
     [
         new(toggle.IsOn == true ? "Turn off" : "Turn on", toggle.Glyph, async () => await toggle.ToggleAsync()),
         WidgetAction.Create("Related Windows settings", "", () => DeviceBatteryWidget.OpenSettings(SettingsUri(toggle.Kind))),

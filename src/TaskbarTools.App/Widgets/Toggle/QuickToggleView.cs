@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using TaskbarTools.Core.Diagnostics;
 using TaskbarTools.Core.Toggles;
 
 namespace TaskbarTools.App.Widgets.Toggle;
@@ -12,9 +13,16 @@ namespace TaskbarTools.App.Widgets.Toggle;
 /// </summary>
 public sealed partial class QuickToggleView : UserControl
 {
+    private static readonly SolidColorBrush TransparentBrush = new(Microsoft.UI.Colors.Transparent);
+    private static readonly SolidColorBrush BlackBrush = new(Microsoft.UI.Colors.Black);
+    private static readonly SolidColorBrush WhiteBrush = new(Microsoft.UI.Colors.White);
+
     private readonly QuickToggle _toggle;
     private readonly Button _button;
     private readonly FontIcon _icon;
+    private Windows.UI.Color? _cachedAccentColor;
+    private SolidColorBrush? _cachedAccentBrush;
+    private bool _isLoaded;
     private bool _busy;
 
     public QuickToggleView(QuickToggle toggle)
@@ -38,12 +46,14 @@ public sealed partial class QuickToggleView : UserControl
 
         Loaded += (_, _) =>
         {
+            _isLoaded = true;
             _toggle.Changed += OnToggleChanged;
             ActualThemeChanged += OnThemeChanged;
             Apply();
         };
         Unloaded += (_, _) =>
         {
+            _isLoaded = false;
             _toggle.Changed -= OnToggleChanged;
             ActualThemeChanged -= OnThemeChanged;
         };
@@ -62,6 +72,10 @@ public sealed partial class QuickToggleView : UserControl
         {
             await _toggle.ToggleAsync();
         }
+        catch (Exception ex)
+        {
+            Log.Warn($"Quick toggle '{_toggle.Name}' failed", ex);
+        }
         finally
         {
             _busy = false;
@@ -71,19 +85,25 @@ public sealed partial class QuickToggleView : UserControl
 
     private void Apply()
     {
+        if (!_isLoaded) return;
         var on = _toggle.IsOn;
         _button.Opacity = on is null ? 0.45 : 1.0;
 
         if (on == true && Application.Current.Resources.TryGetValue("SystemAccentColor", out var accent) && accent is Windows.UI.Color color)
         {
-            _button.Background = new SolidColorBrush(color);
+            if (_cachedAccentColor != color || _cachedAccentBrush is null)
+            {
+                _cachedAccentColor = color;
+                _cachedAccentBrush = new SolidColorBrush(color);
+            }
+            _button.Background = _cachedAccentBrush;
             // The accent color is strong: light or dark icon depending on the color's brightness.
             var luminance = (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255;
-            _icon.Foreground = new SolidColorBrush(luminance > 0.6 ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White);
+            _icon.Foreground = luminance > 0.6 ? BlackBrush : WhiteBrush;
         }
         else
         {
-            _button.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            _button.Background = TransparentBrush;
             _icon.ClearValue(IconElement.ForegroundProperty);
         }
 

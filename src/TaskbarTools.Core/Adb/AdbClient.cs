@@ -167,19 +167,25 @@ public sealed class AdbClient : IDisposable
     }
 
     /// <summary>
-    /// Reads exactly <c>buffer.Length</c> characters. On Windows adb.exe writes in text mode, turning every
+    /// Reads exactly <c>buffer.Length</c> non-'\r' characters. On Windows adb.exe writes in text mode, turning every
     /// "\n" into "\r\n" – but the length prefix only counts the "\n". That is why "\r" is skipped.
+    /// Reads up to the remaining count in one call, which never over-reads into the next frame because stripping
+    /// '\r' can only reduce the character count.
     /// </summary>
-    private static async Task<bool> ReadExactAsync(StreamReader reader, char[] buffer, CancellationToken cancellationToken)
+    public static async Task<bool> ReadExactAsync(TextReader reader, char[] buffer, CancellationToken cancellationToken)
     {
-        var single = new char[1];
         var offset = 0;
+        var scratch = buffer.Length <= 256 ? new char[buffer.Length] : new char[256];
         while (offset < buffer.Length)
         {
-            var read = await reader.ReadAsync(single.AsMemory(), cancellationToken);
+            var remaining = buffer.Length - offset;
+            var toRead = Math.Min(remaining, scratch.Length);
+            var read = await reader.ReadAsync(scratch.AsMemory(0, toRead), cancellationToken);
             if (read == 0) return false;
-            if (single[0] == '\r') continue;
-            buffer[offset++] = single[0];
+            for (var i = 0; i < read; i++)
+            {
+                if (scratch[i] != '\r') buffer[offset++] = scratch[i];
+            }
         }
         return true;
     }

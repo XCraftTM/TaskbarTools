@@ -1,6 +1,5 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using TaskbarTools.App.Widgets.Battery;
 using TaskbarTools.Core.Quest;
 
@@ -9,6 +8,7 @@ namespace TaskbarTools.App.Widgets.Quest;
 public sealed partial class QuestCompactView : UserControl, IOrientationAware
 {
     private readonly QuestService _service;
+    private bool _isLoaded;
 
     public QuestCompactView(QuestService service)
     {
@@ -24,6 +24,7 @@ public sealed partial class QuestCompactView : UserControl, IOrientationAware
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _isLoaded = true;
         _service.StateChanged += OnServiceStateChanged;
         ActualThemeChanged += OnActualThemeChanged;
         ApplyState(_service.State);
@@ -31,6 +32,7 @@ public sealed partial class QuestCompactView : UserControl, IOrientationAware
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _isLoaded = false;
         _service.StateChanged -= OnServiceStateChanged;
         ActualThemeChanged -= OnActualThemeChanged;
     }
@@ -45,6 +47,7 @@ public sealed partial class QuestCompactView : UserControl, IOrientationAware
 
     private void ApplyState(QuestState state)
     {
+        if (!_isLoaded) return;
         var battery = state.Battery;
         var percent = battery?.Level;
 
@@ -60,8 +63,8 @@ public sealed partial class QuestCompactView : UserControl, IOrientationAware
             : charging ? "charging"
             : QuestFormat.Connection(state);
 
-        var color = charging ? null : BatteryColors.For(percent, state.IsConnected, ActualTheme == ElementTheme.Dark);
-        if (color is { } c) PercentText.Foreground = new SolidColorBrush(c);
+        var brush = charging ? null : BatteryColors.BrushFor(percent, state.IsConnected, ActualTheme == ElementTheme.Dark);
+        if (brush is not null) PercentText.Foreground = brush;
         else PercentText.ClearValue(TextBlock.ForegroundProperty);
 
         ToolTipService.SetToolTip(Root, BuildTooltip(state));

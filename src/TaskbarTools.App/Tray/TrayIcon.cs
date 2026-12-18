@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Microsoft.UI.Dispatching;
 using TaskbarTools.Core.Diagnostics;
 using static TaskbarTools.App.Native.NativeMethods;
 
@@ -25,6 +26,7 @@ public sealed class TrayIcon : IDisposable
     private const uint WM_QUERYENDSESSION = 0x0011;
     private const uint WM_ENDSESSION = 0x0016;
 
+    private readonly DispatcherQueue _dispatcher;
     private readonly WndProc _wndProc; // Keep a reference, otherwise the GC collects the delegate.
     private readonly uint _taskbarCreatedMessage;
     private readonly nint _hInstance;
@@ -32,6 +34,8 @@ public sealed class TrayIcon : IDisposable
     private readonly nint _hIcon;
     private readonly Func<IReadOnlyList<TrayMenuItem>> _menuFactory;
     private string _tooltip;
+    private bool _menuOpen;
+    private bool _inWindowProc;
     private bool _disposed;
 
     /// <summary>Windows asks the app to close (sign-out, shutdown, installer via Restart Manager).</summary>
@@ -39,6 +43,7 @@ public sealed class TrayIcon : IDisposable
 
     public TrayIcon(string iconPath, string tooltip, Func<IReadOnlyList<TrayMenuItem>> menuFactory)
     {
+        _dispatcher = DispatcherQueue.GetForCurrentThread() ?? throw new InvalidOperationException("TrayIcon must be created on the UI thread.");
         _tooltip = tooltip;
         _menuFactory = menuFactory;
         _wndProc = WindowProc;
@@ -110,6 +115,8 @@ public sealed class TrayIcon : IDisposable
 
     private nint WindowProc(nint hWnd, uint msg, nint wParam, nint lParam)
     {
+        var wasInWindowProc = _inWindowProc;
+        _inWindowProc = true;
         try
         {
             if (msg == CallbackMessage)
@@ -132,9 +139,13 @@ public sealed class TrayIcon : IDisposable
                 case WM_QUERYENDSESSION:
                     return 1;
                 case WM_ENDSESSION when wParam != 0:
+                    Log.Info("Session ending (WM_ENDSESSION).");
+                    // Enqueue so Shutdown/Application.Exit never runs synchronously inside WndProc.
+                    _dispatcher.TryEnqueue(() => ExitRequested?.Invoke());
+                    return 0;
                 case WM_CLOSE:
-                    Log.Info(msg == WM_CLOSE ? "Close requested (WM_CLOSE)." : "Session ending (WM_ENDSESSION).");
-                    ExitRequested?.Invoke();
+                    Log.Info("Close requested (WM_CLOSE).");
+                    _dispatcher.TryEnqueue(() => ExitRequested?.Invoke());
                     return 0;
             }
         }
@@ -142,16 +153,23 @@ public sealed class TrayIcon : IDisposable
         {
             Log.Error("Error in the tray window", ex);
         }
+        finally
+        {
+            _inWindowProc = wasInWindowProc;
+        }
 
         return DefWindowProc(hWnd, msg, wParam, lParam);
     }
 
     private void ShowMenu()
     {
-        var items = _menuFactory();
+        if (_menuOpen || _disposed) return;
+        _menuOpen = true;
+        Action? selectedAction = null;
         var menu = CreatePopupMenu();
         try
         {
+            var items = _menuFactory();
             for (var i = 0; i < items.Count; i++)
             {
                 var item = items[i];
@@ -173,11 +191,29 @@ public sealed class TrayIcon : IDisposable
             var command = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, pt.X, pt.Y, _hwnd, 0);
             PostMessage(_hwnd, WM_NULL, 0, 0);
 
-            if (command > 0 && command <= items.Count) items[(int)command - 1].OnClick?.Invoke();
+            if (command > 0 && command <= items.Count) selectedAction = items[(int)command - 1].OnClick;
         }
         finally
         {
             DestroyMenu(menu);
+            _menuOpen = false;
+        }
+
+        // Dispatch after WindowProc unwinds so actions like Shutdown() -> DestroyWindow / Application.Exit()
+        // never run re-entrantly on top of the Win32 WndProc frame (which caused 0xc0000005 in coreclr.dll).
+        if (selectedAction is not null)
+        {
+            _dispatcher.TryEnqueue(() =>
+            {
+                try
+                {
+                    selectedAction();
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Tray menu action failed", ex);
+                }
+            });
         }
     }
 
@@ -189,7 +225,10 @@ public sealed class TrayIcon : IDisposable
         var data = CreateData(0);
         Shell_NotifyIcon(NIM_DELETE, ref data);
         if (_hIcon != 0) DestroyIcon(_hIcon);
-        DestroyWindow(_hwnd);
-        UnregisterClass(WindowClassName, _hInstance);
+        if (!_inWindowProc)
+        {
+            DestroyWindow(_hwnd);
+            UnregisterClass(WindowClassName, _hInstance);
+        }
     }
 }

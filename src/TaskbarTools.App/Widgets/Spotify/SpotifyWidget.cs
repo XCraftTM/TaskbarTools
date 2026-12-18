@@ -30,7 +30,7 @@ public sealed class SpotifyWidget(string id, SpotifyMediaService service) : ITas
     {
         var state = _service.State;
         var hasTitle = state.IsAvailable && !string.IsNullOrWhiteSpace(state.Title);
-        return
+        return (WidgetAction[])
         [
             WidgetAction.Create(state.IsAvailable ? "Open Spotify" : "Start Spotify", "", SpotifyMediaService.LaunchSpotify),
             WidgetAction.Separator,

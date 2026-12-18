@@ -20,13 +20,14 @@ public sealed class SpotifyMediaService : IDisposable
     private static readonly TimeSpan CoalesceDelay = TimeSpan.FromMilliseconds(120);
 
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private readonly CancellationTokenSource _cts = new();
     private GsmtcManager? _manager;
     private GsmtcSession? _session;
     private int _refreshQueued;
     private int _reattachQueued;
     private string _cachedThumbnailKey = string.Empty;
     private byte[]? _cachedThumbnail;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     public MediaState State { get; private set; } = MediaState.Unavailable;
 
@@ -157,23 +158,39 @@ public sealed class SpotifyMediaService : IDisposable
 
         _ = Task.Run(async () =>
         {
-            await Task.Delay(CoalesceDelay);
-            Interlocked.Exchange(ref _refreshQueued, 0);
-            var doReattach = Interlocked.Exchange(ref _reattachQueued, 0) == 1;
-            await RefreshAsync(doReattach);
+            try
+            {
+                await Task.Delay(CoalesceDelay, _cts.Token);
+                Interlocked.Exchange(ref _refreshQueued, 0);
+                var doReattach = Interlocked.Exchange(ref _reattachQueued, 0) == 1;
+                await RefreshAsync(doReattach);
+            }
+            catch (OperationCanceledException)
+            {
+                // Service is shutting down.
+            }
         });
     }
 
     private async Task RefreshAsync(bool reattach)
     {
         if (_disposed || _manager is null) return;
-        await _refreshLock.WaitAsync();
         try
         {
+            await _refreshLock.WaitAsync(_cts.Token);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_disposed) return;
             if (reattach) AttachSession(FindSpotifySession(_manager));
 
             var newState = _session is null ? MediaState.Unavailable : await ReadStateAsync(_session);
-            if (newState == State) return;
+            if (_disposed || newState == State) return;
 
             State = newState;
             StateChanged?.Invoke(this, EventArgs.Empty);
@@ -285,8 +302,9 @@ public sealed class SpotifyMediaService : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _cts.Cancel();
         if (_manager is not null) _manager.SessionsChanged -= OnSessionsChanged;
         AttachSession(null);
-        _refreshLock.Dispose();
+        _cts.Dispose();
     }
 }

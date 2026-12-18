@@ -17,6 +17,14 @@ public enum QuickToggleKind
     WindowsUpdatePause,
 }
 
+/// <summary>Static metadata for a quick toggle (for the editor/catalog, without instantiating live toggles).</summary>
+public sealed record QuickToggleInfo(
+    QuickToggleKind Kind,
+    string Name,
+    string Description,
+    string Glyph,
+    bool RequiresElevation = false);
+
 /// <summary>A toggle for a Windows setting, e.g. "Automatically hide the taskbar".</summary>
 public abstract class QuickToggle
 {
@@ -35,6 +43,9 @@ public abstract class QuickToggle
 
     /// <summary>Whether toggling requires admin confirmation (UAC).</summary>
     public virtual bool RequiresElevation => false;
+
+    /// <summary>Whether this toggle needs periodic polling to pick up external changes.</summary>
+    public virtual bool NeedsPolling => true;
 
     /// <summary>Current state, null = unknown / not available.</summary>
     public bool? IsOn => _isOn;
@@ -89,7 +100,7 @@ public abstract class QuickToggle
 
 /// <summary>
 /// Holds one toggle per kind (multiple widgets with the same toggle share its state)
-/// and re-reads the toggles in use every 5 s.
+/// and re-reads the polling toggles in use every 5 s.
 /// </summary>
 public sealed class QuickToggleService : IDisposable
 {
@@ -98,14 +109,28 @@ public sealed class QuickToggleService : IDisposable
     private readonly Dictionary<QuickToggleKind, QuickToggle> _toggles = [];
     private readonly Lock _lock = new();
     private readonly Timer _timer;
+    private int _refreshing;
+    private volatile bool _disposed;
 
     public QuickToggleService()
     {
         _timer = new Timer(_ => _ = RefreshAllAsync(), null, RefreshInterval, RefreshInterval);
     }
 
-    /// <summary>All kinds with name/description, for the editor.</summary>
-    public static IReadOnlyList<QuickToggle> Catalog { get; } = Enum.GetValues<QuickToggleKind>().Select(Create).ToList();
+    /// <summary>All kinds with name/description/icon, for the editor.</summary>
+    public static IReadOnlyList<QuickToggleInfo> Catalog { get; } =
+    [
+        new(QuickToggleKind.TaskbarAutoHide, "Auto-hide taskbar", "Automatically hide the taskbar", ""),
+        new(QuickToggleKind.DarkMode, "Dark mode", "Apps and Windows in dark mode", ""),
+        new(QuickToggleKind.Bluetooth, "Bluetooth", "Turn the Bluetooth radio on/off", ""),
+        new(QuickToggleKind.Wifi, "Wi-Fi", "Turn the Wi-Fi radio on/off", ""),
+        new(QuickToggleKind.MicrophoneMute, "Mute microphone", "Mute the default microphone", ""),
+        new(QuickToggleKind.KeepAwake, "Keep awake", "No sleep, display stays on", ""),
+        new(QuickToggleKind.HiddenFiles, "Hidden files", "Show hidden files and folders in Explorer", ""),
+        new(QuickToggleKind.FileExtensions, "File extensions", "Show file extensions (.txt, .exe, …) in Explorer", ""),
+        new(QuickToggleKind.HighPerformance, "High performance", "High performance power plan instead of Balanced", ""),
+        new(QuickToggleKind.WindowsUpdatePause, "Pause updates", $"Pause Windows Update for {WindowsUpdatePause.PauseDays} days", "", RequiresElevation: true),
+    ];
 
     public QuickToggle Get(QuickToggleKind kind)
     {
@@ -121,9 +146,25 @@ public sealed class QuickToggleService : IDisposable
 
     private async Task RefreshAllAsync()
     {
-        List<QuickToggle> toggles;
-        lock (_lock) toggles = [.. _toggles.Values];
-        foreach (var toggle in toggles) await toggle.RefreshAsync();
+        if (_disposed || Interlocked.Exchange(ref _refreshing, 1) == 1) return;
+        try
+        {
+            List<QuickToggle> toggles;
+            lock (_lock)
+            {
+                if (_disposed) return;
+                toggles = _toggles.Values.Where(t => t.NeedsPolling).ToList();
+            }
+            foreach (var toggle in toggles)
+            {
+                if (_disposed) return;
+                await toggle.RefreshAsync();
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _refreshing, 0);
+        }
     }
 
     private static QuickToggle Create(QuickToggleKind kind) => kind switch
@@ -143,6 +184,8 @@ public sealed class QuickToggleService : IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _timer.Dispose();
         lock (_lock)
         {

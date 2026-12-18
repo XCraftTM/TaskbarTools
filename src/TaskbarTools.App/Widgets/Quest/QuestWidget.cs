@@ -11,15 +11,24 @@ namespace TaskbarTools.App.Widgets.Quest;
 /// <remarks>The <see cref="QuestService"/> is owned by the app and keeps running without the widget (wireless ADB).</remarks>
 public sealed class QuestWidget : ITaskbarWidget
 {
+    // Brief disconnects happen whenever adb switches to tcpip or a USB cable wiggles.
+    // Debouncing the hide avoids tearing down and spending 15 s re-attaching the widget.
+    private static readonly TimeSpan HideDebounce = TimeSpan.FromSeconds(3);
+    private static readonly Lazy<string?> CachedScrcpyPath = new(FindScrcpy);
+
     private readonly SettingsStore _settings;
     private readonly string _id;
+    private readonly Lock _visibilityLock = new();
+    private readonly Timer _hideTimer;
     private bool _isVisible;
+    private bool _disposed;
 
     public QuestWidget(string id, QuestService service, SettingsStore settings)
     {
         _id = id;
         _settings = settings;
         Service = service;
+        _hideTimer = new Timer(_ => ConfirmHide(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         Service.StateChanged += OnStateChanged;
         _isVisible = ShouldBeVisible(Service.State);
     }
@@ -43,7 +52,7 @@ public sealed class QuestWidget : ITaskbarWidget
     public IReadOnlyList<WidgetAction> GetActions()
     {
         var state = Service.State;
-        var scrcpy = FindScrcpy();
+        var scrcpy = CachedScrcpyPath.Value;
         var actions = new List<WidgetAction>
         {
             new("Enable wireless ADB now", "", Service.EnableWirelessAsync, state.ViaUsb && !state.ViaWireless && state.Wireless != WirelessAdbStatus.Working),
@@ -109,11 +118,48 @@ public sealed class QuestWidget : ITaskbarWidget
 
     private void OnStateChanged(object? sender, EventArgs e)
     {
-        var visible = ShouldBeVisible(Service.State);
-        if (visible == _isVisible) return;
-        _isVisible = visible;
-        VisibilityChanged?.Invoke(this, EventArgs.Empty);
+        var raise = false;
+        lock (_visibilityLock)
+        {
+            if (_disposed) return;
+            var visible = ShouldBeVisible(Service.State);
+            if (visible)
+            {
+                _hideTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                if (!_isVisible)
+                {
+                    _isVisible = true;
+                    raise = true;
+                }
+            }
+            else if (_isVisible)
+            {
+                _hideTimer.Change(HideDebounce, Timeout.InfiniteTimeSpan);
+            }
+        }
+        if (raise) VisibilityChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public void Dispose() => Service.StateChanged -= OnStateChanged;
+    private void ConfirmHide()
+    {
+        var raise = false;
+        lock (_visibilityLock)
+        {
+            if (_disposed || !_isVisible || ShouldBeVisible(Service.State)) return;
+            _isVisible = false;
+            raise = true;
+        }
+        if (raise) VisibilityChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Dispose()
+    {
+        lock (_visibilityLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _hideTimer.Dispose();
+        }
+        Service.StateChanged -= OnStateChanged;
+    }
 }

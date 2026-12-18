@@ -137,7 +137,9 @@ internal sealed class KeepAwakeToggle : QuickToggle, IDisposable
     private const uint ES_SYSTEM_REQUIRED = 0x00000001;
     private const uint ES_DISPLAY_REQUIRED = 0x00000002;
 
-    private static bool s_active;
+    private static readonly Lock s_lock = new();
+    private static volatile bool s_active;
+    private static volatile bool s_stop;
     private static Thread? s_thread;
     private static readonly AutoResetEvent s_signal = new(false);
 
@@ -149,6 +151,8 @@ internal sealed class KeepAwakeToggle : QuickToggle, IDisposable
 
     public override string Glyph => "";
 
+    public override bool NeedsPolling => false;
+
     protected override Task<bool?> ReadAsync() => Task.FromResult<bool?>(s_active);
 
     /// <summary>
@@ -157,35 +161,43 @@ internal sealed class KeepAwakeToggle : QuickToggle, IDisposable
     /// </summary>
     protected override Task<bool> WriteAsync(bool on)
     {
-        s_active = on;
-        if (s_thread is null)
+        lock (s_lock)
         {
-            s_thread = new Thread(() =>
+            s_active = on;
+            s_stop = false;
+            if (s_thread is null || !s_thread.IsAlive)
             {
-                while (true)
+                s_thread = new Thread(() =>
                 {
-                    SetThreadExecutionState(s_active ? ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED : ES_CONTINUOUS);
-                    s_signal.WaitOne();
-                }
-            })
+                    while (!s_stop)
+                    {
+                        SetThreadExecutionState(s_active ? ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED : ES_CONTINUOUS);
+                        s_signal.WaitOne();
+                    }
+                    SetThreadExecutionState(ES_CONTINUOUS);
+                })
+                {
+                    IsBackground = true,
+                    Name = "KeepAwake",
+                };
+                s_thread.Start();
+            }
+            else
             {
-                IsBackground = true,
-                Name = "KeepAwake",
-            };
-            s_thread.Start();
-        }
-        else
-        {
-            s_signal.Set();
+                s_signal.Set();
+            }
         }
         return Task.FromResult(true);
     }
 
     public void Dispose()
     {
-        if (!s_active) return;
-        s_active = false;
-        s_signal.Set();
+        lock (s_lock)
+        {
+            s_active = false;
+            s_stop = true;
+            s_signal.Set();
+        }
     }
 
     [DllImport("kernel32.dll")]

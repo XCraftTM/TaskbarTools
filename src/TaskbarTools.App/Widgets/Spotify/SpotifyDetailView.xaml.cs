@@ -14,6 +14,7 @@ public sealed partial class SpotifyDetailView : UserControl
     private DispatcherQueueTimer? _timer;
     private MediaState _state = MediaState.Unavailable;
     private string _shownThumbnailKey = "\0"; // forces the first load
+    private bool _isLoaded;
 
     public SpotifyDetailView(SpotifyMediaService service)
     {
@@ -23,16 +24,17 @@ public sealed partial class SpotifyDetailView : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _isLoaded = true;
         _service.StateChanged += OnServiceStateChanged;
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(500);
         _timer.Tick += (_, _) => UpdateProgress();
-        _timer.Start();
-        _ = ApplyStateAsync(_service.State);
+        _ = ApplyStateSafeAsync(_service.State);
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _isLoaded = false;
         _service.StateChanged -= OnServiceStateChanged;
         _timer?.Stop();
         _timer = null;
@@ -41,14 +43,28 @@ public sealed partial class SpotifyDetailView : UserControl
     private void OnServiceStateChanged(object? sender, EventArgs e)
     {
         var state = _service.State;
-        DispatcherQueue.TryEnqueue(() => _ = ApplyStateAsync(state));
+        DispatcherQueue.TryEnqueue(() => _ = ApplyStateSafeAsync(state));
+    }
+
+    private async Task ApplyStateSafeAsync(MediaState state)
+    {
+        try
+        {
+            await ApplyStateAsync(state);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Could not update Spotify detail view", ex);
+        }
     }
 
     private async Task ApplyStateAsync(MediaState state)
     {
+        if (!_isLoaded) return;
         _state = state;
         PlayingPanel.Visibility = state.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
         IdlePanel.Visibility = state.IsAvailable ? Visibility.Collapsed : Visibility.Visible;
+        SyncTimer(state);
         if (!state.IsAvailable) return;
 
         TitleText.Text = string.IsNullOrWhiteSpace(state.Title) ? "Unknown title" : state.Title;
@@ -77,6 +93,14 @@ public sealed partial class SpotifyDetailView : UserControl
         await UpdateCoverAsync(state);
     }
 
+    private void SyncTimer(MediaState state)
+    {
+        if (_timer is null) return;
+        var shouldRun = state.IsAvailable && state.IsPlaying;
+        if (shouldRun && !_timer.IsRunning) _timer.Start();
+        else if (!shouldRun && _timer.IsRunning) _timer.Stop();
+    }
+
     private void SetActive(FontIcon icon, bool active)
     {
         if (active && Application.Current.Resources.TryGetValue("SystemAccentColor", out var accent) && accent is Windows.UI.Color color)
@@ -91,6 +115,7 @@ public sealed partial class SpotifyDetailView : UserControl
 
     private void UpdateProgress()
     {
+        if (!_isLoaded) return;
         var state = _state;
         if (!state.IsAvailable) return;
 
@@ -116,7 +141,7 @@ public sealed partial class SpotifyDetailView : UserControl
         try
         {
             var bitmap = await CoverLoader.LoadAsync(bytes, decodeWidth: 192);
-            if (_shownThumbnailKey != state.ThumbnailKey) return;
+            if (!_isLoaded || _shownThumbnailKey != state.ThumbnailKey) return;
             CoverImage.Source = bitmap;
             CoverFallbackIcon.Visibility = Visibility.Collapsed;
         }

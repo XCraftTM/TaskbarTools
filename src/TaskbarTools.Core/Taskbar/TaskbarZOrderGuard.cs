@@ -178,6 +178,7 @@ public sealed class TaskbarZOrderGuard : IDisposable
         foreach (var taskbar in _pendingVerify.ToList())
         {
             _pendingVerify.Remove(taskbar);
+            if (!IsWindow(taskbar)) continue;
             if (IsTopmost(taskbar))
             {
                 RecordCorrection("Explorer recalculated");
@@ -222,8 +223,12 @@ public sealed class TaskbarZOrderGuard : IDisposable
     /// </summary>
     private bool IsLegitFullscreen(RECT monitor)
     {
+        // Only treat true D3D fullscreen and presentation mode as system-wide fullscreen.
+        // QUNS_BUSY is driven by Explorer's own Rude Window Manager – the exact component that
+        // wrongly flags invisible overlays/Chromium windows and drops WS_EX_TOPMOST from the taskbar.
+        // Borderless fullscreen windows/videos are still detected per-monitor below.
         if (SHQueryUserNotificationState(out var state) == 0
-            && state is QueryUserNotificationState.Busy or QueryUserNotificationState.RunningD3DFullScreen or QueryUserNotificationState.PresentationMode)
+            && state is QueryUserNotificationState.RunningD3DFullScreen or QueryUserNotificationState.PresentationMode)
         {
             return true;
         }
@@ -247,7 +252,7 @@ public sealed class TaskbarZOrderGuard : IDisposable
     /// Marks visible but see-through, click-through fullscreen overlays as "NonRudeHWND" and tells Explorer
     /// that they are no longer fullscreen. Returns the descriptions of the marked windows.
     /// </summary>
-    private static List<string> MarkInvisibleOverlays(RECT monitor)
+    private List<string> MarkInvisibleOverlays(RECT monitor)
     {
         var marked = new List<string>();
         var candidates = new List<nint>();
@@ -270,10 +275,11 @@ public sealed class TaskbarZOrderGuard : IDisposable
         return marked;
     }
 
-    private static void Broadcast(int shellCode, nint lParam)
+    private void Broadcast(int shellCode, nint lParam)
     {
+        var msg = _shellHookMessage != 0 ? _shellHookMessage : RegisterWindowMessage("SHELLHOOK");
         var recipients = BSM_APPLICATIONS;
-        BroadcastSystemMessage(BSF_POSTMESSAGE | BSF_IGNORECURRENTTASK, ref recipients, RegisterWindowMessage("SHELLHOOK"), shellCode, lParam);
+        BroadcastSystemMessage(BSF_POSTMESSAGE | BSF_IGNORECURRENTTASK, ref recipients, msg, shellCode, lParam);
     }
 
     private static string Diagnose(RECT monitor, List<string> markedOverlays)

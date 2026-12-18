@@ -2,6 +2,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using TaskbarTools.App.Editor;
 using TaskbarTools.App.Hosting;
+using TaskbarTools.App.Native;
 using TaskbarTools.App.Settings;
 using TaskbarTools.App.Tray;
 using TaskbarTools.App.Widgets;
@@ -14,6 +15,8 @@ using TaskbarTools.Core.Quest;
 using TaskbarTools.Core.Settings;
 using TaskbarTools.Core.Taskbar;
 using TaskbarTools.Core.Toggles;
+using WinUIEx;
+using TrayIcon = TaskbarTools.App.Tray.TrayIcon;
 
 namespace TaskbarTools.App;
 
@@ -28,6 +31,8 @@ public partial class App : Application
     private Mutex? _singleInstanceMutex;
     private EventWaitHandle? _showSettingsEvent;
     private EventWaitHandle? _exitEvent;
+    private RegisteredWaitHandle? _showSettingsWait;
+    private RegisteredWaitHandle? _exitWait;
     private bool _shuttingDown;
     private TrayIcon? _trayIcon;
     private WidgetManager? _widgetManager;
@@ -60,6 +65,18 @@ public partial class App : Application
     }
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        try
+        {
+            await LaunchCoreAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Fatal error during startup", ex);
+        }
+    }
+
+    private async Task LaunchCoreAsync()
     {
         var arguments = Environment.GetCommandLineArgs();
 
@@ -201,32 +218,22 @@ public partial class App : Application
     {
         _showSettingsEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSettingsEventName);
         _exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ExitEventName);
-        WaitHandle[] handles = [_showSettingsEvent, _exitEvent];
-        var thread = new Thread(() =>
-        {
-            try
+        _showSettingsWait = ThreadPool.RegisterWaitForSingleObject(
+            _showSettingsEvent,
+            (_, _) => _dispatcher.TryEnqueue(ShowSettings),
+            state: null,
+            millisecondsTimeOutInterval: Timeout.Infinite,
+            executeOnlyOnce: false);
+        _exitWait = ThreadPool.RegisterWaitForSingleObject(
+            _exitEvent,
+            (_, _) =>
             {
-                while (true)
-                {
-                    if (WaitHandle.WaitAny(handles) == 1)
-                    {
-                        Log.Info("Exit requested by another process (installer).");
-                        _dispatcher.TryEnqueue(Shutdown);
-                        return;
-                    }
-                    _dispatcher.TryEnqueue(ShowSettings);
-                }
-            }
-            catch (ObjectDisposedException)
-            {
-                // App is shutting down.
-            }
-        })
-        {
-            IsBackground = true,
-            Name = "ShowSettingsListener",
-        };
-        thread.Start();
+                Log.Info("Exit requested by another process (installer).");
+                _dispatcher.TryEnqueue(Shutdown);
+            },
+            state: null,
+            millisecondsTimeOutInterval: Timeout.Infinite,
+            executeOnlyOnce: true);
     }
 
     private void ShowSettings()
@@ -239,7 +246,9 @@ public partial class App : Application
                 _settingsWindow = new SettingsWindow(new SettingsContext(_settings, _widgetManager, _taskbarGuard, _adb?.AdbPath, ShowEditor));
                 _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             }
+            _settingsWindow.Restore();
             _settingsWindow.Activate();
+            NativeMethods.SetForegroundWindow(_settingsWindow.GetWindowHandle());
         }
         catch (Exception ex)
         {
@@ -257,7 +266,9 @@ public partial class App : Application
                 _editorWindow = new WidgetEditorWindow(_widgetManager);
                 _editorWindow.Closed += (_, _) => _editorWindow = null;
             }
+            _editorWindow.Restore();
             _editorWindow.Activate();
+            NativeMethods.SetForegroundWindow(_editorWindow.GetWindowHandle());
         }
         catch (Exception ex)
         {
@@ -317,6 +328,8 @@ public partial class App : Application
             _adb?.Dispose();
             _taskbarGuard?.Dispose();
             _trayIcon?.Dispose();
+            _showSettingsWait?.Unregister(null);
+            _exitWait?.Unregister(null);
             _showSettingsEvent?.Dispose();
             _exitEvent?.Dispose();
             _singleInstanceMutex?.ReleaseMutex();

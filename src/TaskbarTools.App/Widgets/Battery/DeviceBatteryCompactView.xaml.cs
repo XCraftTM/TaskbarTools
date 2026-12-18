@@ -1,12 +1,12 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 
 namespace TaskbarTools.App.Widgets.Battery;
 
 public sealed partial class DeviceBatteryCompactView : UserControl, IOrientationAware
 {
     private readonly DeviceBatteryWidget _widget;
+    private bool _isLoaded;
 
     public DeviceBatteryCompactView(DeviceBatteryWidget widget)
     {
@@ -22,6 +22,7 @@ public sealed partial class DeviceBatteryCompactView : UserControl, IOrientation
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _isLoaded = true;
         _widget.DeviceChanged += OnDeviceChanged;
         ActualThemeChanged += OnActualThemeChanged;
         Apply();
@@ -29,6 +30,7 @@ public sealed partial class DeviceBatteryCompactView : UserControl, IOrientation
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _isLoaded = false;
         _widget.DeviceChanged -= OnDeviceChanged;
         ActualThemeChanged -= OnActualThemeChanged;
     }
@@ -39,6 +41,7 @@ public sealed partial class DeviceBatteryCompactView : UserControl, IOrientation
 
     private void Apply()
     {
+        if (!_isLoaded) return;
         var device = _widget.Device;
         var percent = device?.BatteryPercent;
         var connected = device?.IsConnected == true;
@@ -51,11 +54,11 @@ public sealed partial class DeviceBatteryCompactView : UserControl, IOrientation
         // Disconnected: grayed out, the value is only the last known one.
         Root.Opacity = connected ? 1.0 : 0.45;
 
-        var color = BatteryColors.For(percent, connected, ActualTheme == ElementTheme.Dark);
-        if (color is { } c)
+        var brush = BatteryColors.BrushFor(percent, connected, ActualTheme == ElementTheme.Dark);
+        if (brush is not null)
         {
-            BatteryIcon.Foreground = new SolidColorBrush(c);
-            PercentText.Foreground = new SolidColorBrush(c);
+            BatteryIcon.Foreground = brush;
+            PercentText.Foreground = brush;
         }
         else
         {

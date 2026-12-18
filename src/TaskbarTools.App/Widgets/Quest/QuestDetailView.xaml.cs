@@ -1,20 +1,15 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using TaskbarTools.App.Widgets.Battery;
 using TaskbarTools.Core.Quest;
-using Windows.UI;
 
 namespace TaskbarTools.App.Widgets.Quest;
 
 /// <summary>Left-click popup for the Quest: battery, remaining time, readings, connection, wireless ADB buttons.</summary>
 public sealed partial class QuestDetailView : UserControl
 {
-    private static readonly Color Gray = Color.FromArgb(255, 0x80, 0x80, 0x80);
-    private static readonly Color GreenDark = Color.FromArgb(255, 0x6C, 0xCB, 0x5F);
-    private static readonly Color GreenLight = Color.FromArgb(255, 0x0F, 0x7B, 0x0F);
-
     private readonly QuestService _service;
+    private bool _isLoaded;
 
     public QuestDetailView(QuestService service)
     {
@@ -24,6 +19,7 @@ public sealed partial class QuestDetailView : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _isLoaded = true;
         _service.StateChanged += OnServiceStateChanged;
         ActualThemeChanged += OnActualThemeChanged;
         ApplyState(_service.State);
@@ -31,6 +27,7 @@ public sealed partial class QuestDetailView : UserControl
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _isLoaded = false;
         _service.StateChanged -= OnServiceStateChanged;
         ActualThemeChanged -= OnActualThemeChanged;
     }
@@ -45,13 +42,14 @@ public sealed partial class QuestDetailView : UserControl
 
     private void ApplyState(QuestState state)
     {
+        if (!_isLoaded) return;
         var isDark = ActualTheme == ElementTheme.Dark;
 
         ModelText.Text = state.Model;
         ConnectionText.Text = state.ViaWireless && state.IpAddress is { } ip
             ? $"{QuestFormat.Connection(state)} · {ip}"
             : QuestFormat.Connection(state);
-        StatusDot.Fill = new SolidColorBrush(state.IsConnected ? (isDark ? GreenDark : GreenLight) : Gray);
+        StatusDot.Fill = BatteryColors.ConnectedStatus(state.IsConnected, isDark);
 
         var battery = state.Battery;
         PercentText.Text = battery is null ? "…" : $"{battery.Level} %";
@@ -65,11 +63,11 @@ public sealed partial class QuestDetailView : UserControl
             : battery.TimeToFull is { } eta ? $"full in ~{QuestFormat.Duration(eta)} (around {DateTime.Now.Add(eta):HH:mm})"
             : "Calculating remaining time …";
 
-        var color = charging ? null : BatteryColors.For(battery?.Level, state.IsConnected, isDark);
-        if (color is { } c)
+        var brush = charging ? null : BatteryColors.BrushFor(battery?.Level, state.IsConnected, isDark);
+        if (brush is not null)
         {
-            PercentText.Foreground = new SolidColorBrush(c);
-            BatteryBar.Foreground = new SolidColorBrush(c);
+            PercentText.Foreground = brush;
+            BatteryBar.Foreground = brush;
         }
         else
         {
@@ -83,8 +81,8 @@ public sealed partial class QuestDetailView : UserControl
         UpdatedText.Text = state.UpdatedAt is { } updated ? updated.LocalDateTime.ToString("HH:mm:ss") : "–";
 
         StatusText.Text = state.IsUnauthorized ? "Please allow USB debugging in the headset (\"Always allow\")." : state.StatusMessage;
-        if (state.Wireless == WirelessAdbStatus.Ready && !state.IsUnauthorized) StatusText.Foreground = new SolidColorBrush(isDark ? GreenDark : GreenLight);
-        else if (state.Wireless == WirelessAdbStatus.Failed || state.IsUnauthorized) StatusText.Foreground = new SolidColorBrush(BatteryColors.For(0, true, isDark)!.Value);
+        if (state.Wireless == WirelessAdbStatus.Ready && !state.IsUnauthorized) StatusText.Foreground = BatteryColors.ConnectedStatus(isConnected: true, isDark);
+        else if (state.Wireless == WirelessAdbStatus.Failed || state.IsUnauthorized) StatusText.Foreground = BatteryColors.Critical(isDark);
         else StatusText.ClearValue(TextBlock.ForegroundProperty);
 
         EnableWirelessButton.IsEnabled = state.ViaUsb && !state.ViaWireless && state.Wireless != WirelessAdbStatus.Working;

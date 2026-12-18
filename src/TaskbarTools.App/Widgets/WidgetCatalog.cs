@@ -13,7 +13,7 @@ public sealed record WidgetTypeInfo(string Type, string Name, string Glyph, stri
 /// <summary>Creates widgets from their settings and provides names/icons for the editor.</summary>
 public static class WidgetCatalog
 {
-    public static IReadOnlyList<WidgetTypeInfo> Types { get; } =
+    public static IReadOnlyList<WidgetTypeInfo> Types { get; } = (WidgetTypeInfo[])
     [
         new(WidgetTypes.Spotify, "Spotify", "", "Title, cover and playback controls", WidgetPlacement.Left),
         new(WidgetTypes.Battery, "Device battery", "", "Battery of a Bluetooth device (headphones, mouse, keyboard, …)", WidgetPlacement.Left),

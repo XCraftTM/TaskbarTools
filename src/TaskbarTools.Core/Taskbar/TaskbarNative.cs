@@ -127,6 +127,9 @@ internal static class TaskbarNative
     public static extern bool GetWindowRect(nint hWnd, out RECT lpRect);
 
     [DllImport("user32.dll")]
+    public static extern bool IsWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
     public static extern bool IsWindowVisible(nint hWnd);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
