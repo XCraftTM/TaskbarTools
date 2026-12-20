@@ -304,14 +304,11 @@ public sealed class TaskbarZOrderGuard : IDisposable
 
     private static List<nint> FindTaskbars()
     {
-        var taskbars = new List<nint>();
+        var taskbars = new List<nint>(4);
         var primary = FindWindow("Shell_TrayWnd", null);
         if (primary != 0) taskbars.Add(primary);
-        EnumWindows((hwnd, _) =>
-        {
-            if (ClassName(hwnd) == "Shell_SecondaryTrayWnd") taskbars.Add(hwnd);
-            return true;
-        }, 0);
+        nint secondary = 0;
+        while ((secondary = FindWindowEx(0, secondary, "Shell_SecondaryTrayWnd", null)) != 0) taskbars.Add(secondary);
         return taskbars;
     }
 

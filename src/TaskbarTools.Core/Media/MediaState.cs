@@ -16,6 +16,9 @@ public sealed record MediaState
     /// <summary>Whether a matching session exists at all (the app is running and has registered with Windows).</summary>
     public bool IsAvailable { get; init; }
 
+    /// <summary>Display name of the active (or preferred) player, e.g. "Spotify", "Spotifast" or "Soloist".</summary>
+    public string PlayerName { get; init; } = "Spotify";
+
     public string Title { get; init; } = string.Empty;
 
     public string Artist { get; init; } = string.Empty;

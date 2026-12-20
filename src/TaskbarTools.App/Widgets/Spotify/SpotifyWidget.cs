@@ -29,10 +29,11 @@ public sealed class SpotifyWidget(string id, SpotifyMediaService service) : ITas
     public IReadOnlyList<WidgetAction> GetActions()
     {
         var state = _service.State;
+        var player = state.PlayerName;
         var hasTitle = state.IsAvailable && !string.IsNullOrWhiteSpace(state.Title);
         return (WidgetAction[])
         [
-            WidgetAction.Create(state.IsAvailable ? "Open Spotify" : "Start Spotify", "", SpotifyMediaService.LaunchSpotify),
+            WidgetAction.Create(state.IsAvailable ? $"Open {player}" : $"Start {player}", "", _service.LaunchPlayer),
             WidgetAction.Separator,
             new("Previous", "", _service.PreviousAsync, state.IsAvailable && state.CanGoPrevious),
             new(state.IsPlaying ? "Pause" : "Play", state.IsPlaying ? "" : "", _service.TogglePlayPauseAsync, state.IsAvailable && state.CanPlayPause),

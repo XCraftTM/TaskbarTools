@@ -60,7 +60,18 @@ public sealed class PopupWindow : Window
         AppWindow.IsShownInSwitchers = false;
 
         Activated += OnActivated;
-        Closed += (_, _) => _isClosed = true;
+        Closed += OnClosed;
+    }
+
+    private void OnClosed(object sender, WindowEventArgs args)
+    {
+        _isClosed = true;
+        Activated -= OnActivated;
+        Closed -= OnClosed;
+        _root.KeyDown -= OnKeyDown;
+        _root.Content = null;
+        Content = null;
+        SystemBackdrop = null;
     }
 
     public double ContentWidth { get; }

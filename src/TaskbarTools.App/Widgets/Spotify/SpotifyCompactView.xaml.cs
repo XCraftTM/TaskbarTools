@@ -74,13 +74,13 @@ public sealed partial class SpotifyCompactView : UserControl, IOrientationAware
 
         if (!state.IsAvailable)
         {
-            TitleText.Text = "Spotify";
+            TitleText.Text = state.PlayerName;
             ArtistText.Text = "Not active";
             ToolTipService.SetToolTip(TrackInfoGrid, null);
         }
         else
         {
-            TitleText.Text = string.IsNullOrWhiteSpace(state.Title) ? "Spotify" : state.Title;
+            TitleText.Text = string.IsNullOrWhiteSpace(state.Title) ? state.PlayerName : state.Title;
             ArtistText.Text = string.IsNullOrWhiteSpace(state.Artist) ? (state.IsPlaying ? "Playing" : "Paused") : state.Artist;
             var tooltip = string.Join(Environment.NewLine, new[] { state.Title, state.Artist, state.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
             ToolTipService.SetToolTip(TrackInfoGrid, string.IsNullOrEmpty(tooltip) ? null : tooltip);

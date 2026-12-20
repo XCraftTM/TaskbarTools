@@ -111,6 +111,9 @@ internal static class TaskbarNative
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern nint FindWindow(string? lpClassName, string? lpWindowName);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern nint FindWindowEx(nint hWndParent, nint hWndChildAfter, string? lpszClass, string? lpszWindow);
+
     [DllImport("user32.dll")]
     public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, nint lParam);
 

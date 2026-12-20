@@ -167,10 +167,12 @@
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Glyph="&#xE8D6;" />
             <TextBlock
+                x:Name="IdleStatusText"
                 HorizontalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Text="Spotify is not active" />
             <Button
+                x:Name="LaunchButton"
                 HorizontalAlignment="Center"
                 Click="OnLaunchClick"
                 Content="Start Spotify"

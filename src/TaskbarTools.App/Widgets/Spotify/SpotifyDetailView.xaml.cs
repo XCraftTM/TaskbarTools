@@ -30,6 +30,8 @@ public sealed partial class SpotifyDetailView : UserControl
         _timer.Interval = TimeSpan.FromMilliseconds(500);
         _timer.Tick += (_, _) => UpdateProgress();
         _ = ApplyStateSafeAsync(_service.State);
+        // Pull fresh shuffle/repeat state (e.g. changed directly inside Spotifast, which does not raise SMTC events).
+        _ = _service.RefreshNowAsync();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -64,6 +66,8 @@ public sealed partial class SpotifyDetailView : UserControl
         _state = state;
         PlayingPanel.Visibility = state.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
         IdlePanel.Visibility = state.IsAvailable ? Visibility.Collapsed : Visibility.Visible;
+        IdleStatusText.Text = $"{state.PlayerName} is not active";
+        LaunchButton.Content = $"Start {state.PlayerName}";
         SyncTimer(state);
         if (!state.IsAvailable) return;
 
@@ -161,5 +165,5 @@ public sealed partial class SpotifyDetailView : UserControl
 
     private void OnNextClick(object sender, RoutedEventArgs e) => _ = _service.NextAsync();
 
-    private void OnLaunchClick(object sender, RoutedEventArgs e) => SpotifyMediaService.LaunchSpotify();
+    private void OnLaunchClick(object sender, RoutedEventArgs e) => _service.LaunchPlayer();
 }

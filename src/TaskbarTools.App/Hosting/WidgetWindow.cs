@@ -44,16 +44,16 @@ public sealed class WidgetWindow : Window
         _root = new Grid { RequestedTheme = theme, Background = TransparentBrush };
         _root.Children.Add(_hoverLayer);
         _root.Children.Add(view);
-        _root.PointerEntered += (_, _) => SetHover(HoverDarkBrush, HoverLightBrush);
-        _root.PointerExited += (_, _) => _hoverLayer.Background = null;
-        _root.PointerCanceled += (_, _) => _hoverLayer.Background = null;
-        _root.PointerPressed += (_, _) => SetHover(PressedDarkBrush, PressedLightBrush);
-        _root.PointerReleased += (_, _) => SetHover(HoverDarkBrush, HoverLightBrush);
+        _root.PointerEntered += OnPointerEntered;
+        _root.PointerExited += OnPointerExited;
+        _root.PointerCanceled += OnPointerExited;
+        _root.PointerPressed += OnPointerPressed;
+        _root.PointerReleased += OnPointerEntered;
         _root.Tapped += OnTapped;
         _root.RightTapped += OnRightTapped;
         Content = _root;
 
-        Host = new TaskbarContentHost(this, _root, options);
+        Host = new WinUITaskbarHost(this, _root, options);
         Host.TaskbarEdgeChanged += OnTaskbarEdgeChanged;
         Closed += OnClosed;
     }
@@ -64,7 +64,7 @@ public sealed class WidgetWindow : Window
 
     public int Monitor { get; }
 
-    public TaskbarContentHost Host { get; }
+    public WinUITaskbarHost Host { get; }
 
     public nint Hwnd => this.GetWindowHandle();
 
@@ -79,17 +79,13 @@ public sealed class WidgetWindow : Window
     public void ApplyTheme(ElementTheme theme) => _root.RequestedTheme = theme;
 
     /// <summary>
-    /// Closes the window first and disposes the taskbar host afterwards.
-    /// Closing before <see cref="TaskbarContentHost.Dispose"/> ensures <c>IsWindow(hwnd)</c> is false
-    /// when Deskband11Lib detaches, so it skips <c>RestoreWindowAfterChildHosting()</c>
-    /// (<c>OverlappedPresenter.SetBorderAndTitleBar(true, true)</c>), which otherwise fail-fasts with
-    /// <c>0xc0000409 / E_ACCESSDENIED</c> in <c>Microsoft.UI.Windowing.Core.dll</c> when the parent
-    /// taskbar has already disappeared (e.g. a secondary monitor disconnected).
+    /// Releases the XAML visual tree and DirectComposition backdrop, closes the window,
+    /// and disposes the taskbar host cleanly.
     /// </summary>
     public void CloseAndDisposeHost()
     {
         _hostDisposeHandled = true;
-        Host.TaskbarEdgeChanged -= OnTaskbarEdgeChanged;
+        ReleaseVisualResources();
 
         try
         {
@@ -107,9 +103,26 @@ public sealed class WidgetWindow : Window
     {
         if (_hostDisposeHandled) return;
         _hostDisposeHandled = true;
-        Host.TaskbarEdgeChanged -= OnTaskbarEdgeChanged;
-        // Defer until WM_DESTROY completes so IsWindow(hwnd) is false when Host.Dispose() runs.
+        ReleaseVisualResources();
         if (!DispatcherQueue.TryEnqueue(DisposeHostSafely)) DisposeHostSafely();
+    }
+
+    private void ReleaseVisualResources()
+    {
+        Host.TaskbarEdgeChanged -= OnTaskbarEdgeChanged;
+        Closed -= OnClosed;
+        DetailsRequested = null;
+        MenuRequested = null;
+        _root.PointerEntered -= OnPointerEntered;
+        _root.PointerExited -= OnPointerExited;
+        _root.PointerCanceled -= OnPointerExited;
+        _root.PointerPressed -= OnPointerPressed;
+        _root.PointerReleased -= OnPointerEntered;
+        _root.Tapped -= OnTapped;
+        _root.RightTapped -= OnRightTapped;
+        _root.Children.Clear();
+        Content = null;
+        SystemBackdrop = null;
     }
 
     private void DisposeHostSafely()
@@ -123,6 +136,12 @@ public sealed class WidgetWindow : Window
             Log.Warn("Could not dispose taskbar host", ex);
         }
     }
+
+    private void OnPointerEntered(object sender, PointerRoutedEventArgs e) => SetHover(HoverDarkBrush, HoverLightBrush);
+
+    private void OnPointerExited(object sender, PointerRoutedEventArgs e) => _hoverLayer.Background = null;
+
+    private void OnPointerPressed(object sender, PointerRoutedEventArgs e) => SetHover(PressedDarkBrush, PressedLightBrush);
 
     private void SetHover(SolidColorBrush dark, SolidColorBrush light) =>
         _hoverLayer.Background = _root.ActualTheme == ElementTheme.Light ? light : dark;

@@ -28,6 +28,12 @@ public sealed class WidgetManager : IDisposable
     private static readonly TimeSpan RecreateDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan MonitorCheckInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan RebuildDebounce = TimeSpan.FromMilliseconds(400);
+    // Deskband11Lib defaults to 500 ms per widget and instantiates a fresh UIA COM object on each poll
+    // whose release relies on GC finalization (Marshal.IsComObject is false for [GeneratedComInterface]).
+    // A 2 s interval cuts UIA churn 4x, and a periodic non-blocking Gen2 GC finalizes wrappers before
+    // native UIAutomationCore.dll heap fragmentation builds up.
+    private static readonly TimeSpan LayoutRefreshInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ComCleanupInterval = TimeSpan.FromSeconds(30);
 
     private readonly WidgetServices _services;
     private readonly Action _openSettings;
@@ -38,6 +44,8 @@ public sealed class WidgetManager : IDisposable
     private readonly DispatcherQueue _dispatcher;
     private readonly DispatcherQueueTimer _monitorTimer;
     private readonly DispatcherQueueTimer _rebuildTimer;
+    private readonly Timer _comCleanupTimer;
+    private readonly TaskbarAutoHideVisibility _autoHideVisibility;
     private readonly UISettings _uiSettings = new();
     private readonly PopupService _popups = new();
     private ElementTheme _theme;
@@ -68,6 +76,14 @@ public sealed class WidgetManager : IDisposable
         _rebuildTimer.Interval = RebuildDebounce;
         _rebuildTimer.IsRepeating = false;
         _rebuildTimer.Tick += (_, _) => _ = RunSafelyAsync(() => RebuildAsync(_pendingReason), "scheduled rebuild");
+
+        // Finalize Deskband11Lib's [GeneratedComInterface] UIA wrappers on a background thread so native
+        // UIAutomationCore.dll memory does not accumulate between rare managed Gen2 collections.
+        _comCleanupTimer = new Timer(_ => ReclaimNativeWrappers(), null, ComCleanupInterval, ComCleanupInterval);
+
+        // Hide widgets while their auto-hidden taskbar is collapsed to its 2 px edge strip so hovering
+        // over a widget still wakes the taskbar natively.
+        _autoHideVisibility = new TaskbarAutoHideVisibility(() => _windows.Values);
     }
 
     /// <summary>Raised after every change to widgets/arrangement (UI thread). Used by the editor.</summary>
@@ -85,6 +101,7 @@ public sealed class WidgetManager : IDisposable
     public Task StartAsync()
     {
         Log.Info($"Found {_monitorCount} taskbar(s), {Instances.Count} widget(s) configured.");
+        _autoHideVisibility.EnsureHook();
         SyncWidgets();
         _monitorTimer.Start();
         return ShowAllVisibleAsync();
@@ -289,8 +306,10 @@ public sealed class WidgetManager : IDisposable
             _monitorCount = newCount;
             if (countChanged) LayoutChanged?.Invoke(this, EventArgs.Empty);
 
+            _autoHideVisibility.EnsureHook();
             SyncWidgets();
             await ShowAllVisibleAsync();
+            ThreadPool.QueueUserWorkItem(_ => ReclaimNativeWrappers());
         }
         catch (Exception ex)
         {
@@ -331,6 +350,7 @@ public sealed class WidgetManager : IDisposable
                 Placement = ToLibraryPlacement(instance.Placement),
                 PreferredMonitorIdentity = monitor,
                 ManualSlotPriority = SlotPriority(instance),
+                LayoutRefreshInterval = LayoutRefreshInterval,
             };
             window = new WidgetWindow(widget, widget.CreateCompactView(), _theme, options, monitor);
             window.Host.TaskbarWindowRecreationRequired += OnRecreationRequired;
@@ -352,6 +372,7 @@ public sealed class WidgetManager : IDisposable
             }
 
             window.Activate();
+            _autoHideVisibility.SyncWindow(window);
             Log.Info($"Widget '{widget.DisplayName}' ({widget.Id}) attached on monitor {monitor}.");
         }
         catch (Exception ex)
@@ -420,6 +441,7 @@ public sealed class WidgetManager : IDisposable
     private void OnMonitorTimerTick(DispatcherQueueTimer sender, object args)
     {
         if (_isRebuilding || _disposed) return;
+        _autoHideVisibility.SyncAll();
         var count = TaskbarLocator.CountTaskbars();
         if (count == _monitorCount) return;
 
@@ -433,6 +455,7 @@ public sealed class WidgetManager : IDisposable
             // Secondary monitor(s) disappeared: only clean up their windows and leave the remaining taskbar(s) untouched.
             _popups.CloseCurrent();
             RemoveWindowsFromMonitor(count);
+            ThreadPool.QueueUserWorkItem(_ => ReclaimNativeWrappers());
         }
         else
         {
@@ -478,12 +501,20 @@ public sealed class WidgetManager : IDisposable
         }
     }
 
+    private void ReclaimNativeWrappers()
+    {
+        if (_disposed) return;
+        GC.Collect(2, GCCollectionMode.Forced, blocking: false);
+    }
+
     private static ElementTheme CurrentTheme() => TaskbarTheme.IsLight() ? ElementTheme.Light : ElementTheme.Dark;
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+        _autoHideVisibility.Dispose();
+        _comCleanupTimer.Dispose();
         _monitorTimer.Stop();
         _rebuildTimer.Stop();
         _popups.CloseCurrent();
