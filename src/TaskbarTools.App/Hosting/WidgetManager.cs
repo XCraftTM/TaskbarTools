@@ -365,7 +365,7 @@ public sealed class WidgetManager : IDisposable
             await window.Host.AttachWhenLayoutReadyAsync();
 
             // The widget may have been hidden, rebuilt, or the monitor removed while waiting for layout.
-            if (_disposed || !_windows.TryGetValue(key, out var current) || !ReferenceEquals(current, window) || !window.IsWindowAlive())
+            if (_disposed || !_windows.TryGetValue(key, out var current) || !ReferenceEquals(current, window) || !window.IsAlive)
             {
                 CloseWindow(window);
                 return;
@@ -485,7 +485,10 @@ public sealed class WidgetManager : IDisposable
         var theme = CurrentTheme();
         if (theme == _theme) return;
         _theme = theme;
-        foreach (var window in _windows.Values) window.ApplyTheme(theme);
+        foreach (var window in _windows.Values)
+        {
+            if (window.IsAlive) window.ApplyTheme(theme);
+        }
         Log.Info($"Taskbar color mode: {theme}");
     });
 

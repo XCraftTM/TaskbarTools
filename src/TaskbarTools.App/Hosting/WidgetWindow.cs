@@ -30,12 +30,16 @@ public sealed class WidgetWindow : Window
     private readonly Grid _root;
     private readonly Border _hoverLayer;
     private bool _hostDisposeHandled;
+    private bool _managedResourcesDetached;
+    private bool _hostDisposed;
+    private bool _isClosed;
 
     public WidgetWindow(ITaskbarWidget widget, FrameworkElement view, ElementTheme theme, TaskbarContentHostOptions options, int monitor)
     {
         Widget = widget;
         View = view;
         Monitor = monitor;
+        Hwnd = this.GetWindowHandle();
         Title = $"TaskbarTools – {widget.DisplayName} (Monitor {monitor})";
         SystemBackdrop = new TransparentTintBackdrop();
 
@@ -66,7 +70,9 @@ public sealed class WidgetWindow : Window
 
     public WinUITaskbarHost Host { get; }
 
-    public nint Hwnd => this.GetWindowHandle();
+    public nint Hwnd { get; }
+
+    public bool IsAlive => !_isClosed && Hwnd != 0 && IsWindow(Hwnd);
 
     public ElementTheme Theme => _root.RequestedTheme;
 
@@ -85,15 +91,24 @@ public sealed class WidgetWindow : Window
     public void CloseAndDisposeHost()
     {
         _hostDisposeHandled = true;
-        ReleaseVisualResources();
+        var alive = IsAlive;
+        _isClosed = true;
+        DetachManagedResources();
 
-        try
+        if (alive)
         {
-            if (this.IsWindowAlive()) Close();
-        }
-        catch (Exception ex)
-        {
-            Log.Warn("Could not close widget window", ex);
+            try
+            {
+                // Only clear Content/SystemBackdrop while the WinUI window is still alive;
+                // setting Window.Content after WM_DESTROY / Closed triggers a native 0xc0000005 AV.
+                Content = null;
+                SystemBackdrop = null;
+                Close();
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Could not close widget window", ex);
+            }
         }
 
         DisposeHostSafely();
@@ -101,14 +116,17 @@ public sealed class WidgetWindow : Window
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
+        _isClosed = true;
         if (_hostDisposeHandled) return;
         _hostDisposeHandled = true;
-        ReleaseVisualResources();
+        DetachManagedResources();
         if (!DispatcherQueue.TryEnqueue(DisposeHostSafely)) DisposeHostSafely();
     }
 
-    private void ReleaseVisualResources()
+    private void DetachManagedResources()
     {
+        if (_managedResourcesDetached) return;
+        _managedResourcesDetached = true;
         Host.TaskbarEdgeChanged -= OnTaskbarEdgeChanged;
         Closed -= OnClosed;
         DetailsRequested = null;
@@ -121,12 +139,12 @@ public sealed class WidgetWindow : Window
         _root.Tapped -= OnTapped;
         _root.RightTapped -= OnRightTapped;
         _root.Children.Clear();
-        Content = null;
-        SystemBackdrop = null;
     }
 
     private void DisposeHostSafely()
     {
+        if (_hostDisposed) return;
+        _hostDisposed = true;
         try
         {
             Host.Dispose();

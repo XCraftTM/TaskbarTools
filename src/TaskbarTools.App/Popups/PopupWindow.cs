@@ -25,11 +25,14 @@ public sealed class PopupWindow : Window
     private const double GapDip = 12;
 
     private readonly ContentControl _root;
+    private readonly nint _hwnd;
     private bool _wasActivated;
     private bool _isClosed;
+    private bool _managedResourcesDetached;
 
     public PopupWindow(FrameworkElement content, ElementTheme theme)
     {
+        _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         Title = "TaskbarTools";
         SystemBackdrop = new DesktopAcrylicBackdrop();
 
@@ -66,12 +69,17 @@ public sealed class PopupWindow : Window
     private void OnClosed(object sender, WindowEventArgs args)
     {
         _isClosed = true;
+        DetachManagedResources();
+    }
+
+    private void DetachManagedResources()
+    {
+        if (_managedResourcesDetached) return;
+        _managedResourcesDetached = true;
         Activated -= OnActivated;
         Closed -= OnClosed;
         _root.KeyDown -= OnKeyDown;
         _root.Content = null;
-        Content = null;
-        SystemBackdrop = null;
     }
 
     public double ContentWidth { get; }
@@ -139,8 +147,12 @@ public sealed class PopupWindow : Window
     {
         if (_isClosed) return;
         _isClosed = true;
+        DetachManagedResources();
+        if (_hwnd == 0 || !IsWindow(_hwnd)) return;
         try
         {
+            Content = null;
+            SystemBackdrop = null;
             Close();
         }
         catch

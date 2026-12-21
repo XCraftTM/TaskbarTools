@@ -53,7 +53,7 @@ internal sealed class TaskbarAutoHideVisibility : IDisposable
     /// <summary>Applies the current collapsed/visible state of the window's parent taskbar immediately.</summary>
     public void SyncWindow(WidgetWindow window)
     {
-        if (_disposed) return;
+        if (_disposed || !window.IsAlive) return;
         var hwnd = window.Hwnd;
         if (hwnd == 0) return;
         var parent = GetParent(hwnd);
@@ -72,6 +72,7 @@ internal sealed class TaskbarAutoHideVisibility : IDisposable
         var checkedTaskbars = new Dictionary<nint, bool>();
         foreach (var window in _getWindows())
         {
+            if (!window.IsAlive) continue;
             var hwnd = window.Hwnd;
             if (hwnd == 0) continue;
             var parent = GetParent(hwnd);
@@ -94,6 +95,7 @@ internal sealed class TaskbarAutoHideVisibility : IDisposable
         List<nint>? matchingWindows = null;
         foreach (var window in _getWindows())
         {
+            if (!window.IsAlive) continue;
             var childHwnd = window.Hwnd;
             if (childHwnd != 0 && GetParent(childHwnd) == hwnd)
             {

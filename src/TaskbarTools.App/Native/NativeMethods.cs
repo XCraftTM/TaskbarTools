@@ -193,6 +193,9 @@ internal static class NativeMethods
     public static extern bool ShowWindow(nint hWnd, int nCmdShow);
 
     [DllImport("user32.dll")]
+    public static extern bool IsWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
     public static extern bool IsWindowVisible(nint hWnd);
 
     [DllImport("user32.dll")]

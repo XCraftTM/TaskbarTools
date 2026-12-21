@@ -44,9 +44,10 @@ public sealed class WinUITaskbarHost : TaskbarContentHostBase
     private sealed class PlatformAdapter(Window window, FrameworkElement contentElement, TaskbarContentHostOptions options)
         : ITaskbarHostPlatformAdapter
     {
+        private readonly nint _windowHandle = WindowNative.GetWindowHandle(window);
         private bool _prepared;
 
-        public nint WindowHandle => WindowNative.GetWindowHandle(window);
+        public nint WindowHandle => _windowHandle;
 
         public double RequestedWidth
         {
